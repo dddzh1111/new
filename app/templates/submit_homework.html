@@ -1,0 +1,107 @@
+{% extends "dashboard_base.html" %}
+
+{% block dashboard_content %}
+<div class="card shadow-sm border-0 p-3" style="max-width: 100%;">
+    <div class="d-flex align-items-center mb-3">
+        <div class="p-3 bg-primary bg-opacity-10 rounded-3 me-3">
+            <i class="bi bi-journal-plus text-primary fs-3"></i>
+        </div>
+        <h5 class="mb-0">提交作业</h5>
+    </div>
+
+    <form method="POST" action="{{ url_for('main.submit_homework') }}" enctype="multipart/form-data">
+        <div class="mb-3">
+            <label class="form-label font-medium">问题描述</label>
+            <input type="text" name="title" class="form-control border border-gray-200 rounded-lg" placeholder="请输入问题描述" required>
+        </div>
+
+        {% if classrooms and classrooms|length > 1 %}
+        <div class="mb-3">
+            <label class="form-label font-medium">选择班级</label>
+            <select name="classroom_id" class="form-select border border-gray-200 rounded-lg" required>
+                {% for c in classrooms %}
+                    <option value="{{ c.id }}">{{ c.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% endif %}
+        
+        <div class="mb-3">
+            <label class="form-label font-medium">作业内容</label>
+            <div id="content-editor" class="form-control border border-gray-200 rounded-lg" style="min-height: 200px; padding: 1rem;" contenteditable="true" placeholder="请输入作业内容，描述你遇到的问题，支持直接粘贴图片"></div>
+            <input type="hidden" name="content" id="hidden-content">
+        </div>
+        
+        <div class="mb-3">
+            <label class="form-label font-medium">上传图片</label>
+            <input type="file" name="image" class="form-control border border-gray-200 rounded-lg" accept="image/*">
+            <small class="text-muted d-block mt-1">请上传清晰的题目图片，支持JPG、PNG格式，或直接在作业内容中粘贴图片</small>
+        </div>
+        
+        <div class="mt-4">
+            <button type="submit" class="btn btn-primary rounded-lg">提交作业</button>
+            <a href="{{ url_for('main.homework') }}" class="btn btn-outline-secondary rounded-lg ms-2">取消</a>
+        </div>
+    </form>
+</div>
+
+{% block dashboard_css %}
+<style>
+    /* 支持粘贴图片的样式 */
+    [contenteditable="true"] {
+        min-height: 200px;
+        outline: none;
+    }
+    
+    [contenteditable="true"]:empty:before {
+        content: attr(placeholder);
+        color: #6c757d;
+        pointer-events: none;
+    }
+    
+    [contenteditable="true"] img {
+        max-width: 100%;
+        height: auto;
+        margin: 10px 0;
+        border-radius: 4px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+</style>
+{% endblock %}
+
+{% block dashboard_js %}
+<script>
+    // 监听粘贴事件，支持直接粘贴图片
+    document.getElementById('content-editor').addEventListener('paste', function(e) {
+        var items = e.clipboardData.items;
+        if (items) {
+            for (var i = 0; i < items.length; i++) {
+                if (items[i].type.indexOf('image') !== -1) {
+                    e.preventDefault();
+                    var blob = items[i].getAsFile();
+                    var reader = new FileReader();
+                    reader.onload = function(e) {
+                        var img = document.createElement('img');
+                        img.src = e.target.result;
+                        img.style.maxWidth = '100%';
+                        img.style.height = 'auto';
+                        img.style.margin = '10px 0';
+                        img.style.borderRadius = '4px';
+                        img.style.boxShadow = '0 2px 4px rgba(0,0,0,0.1)';
+                        document.getElementById('content-editor').appendChild(img);
+                    };
+                    reader.readAsDataURL(blob);
+                }
+            }
+        }
+    });
+
+    // 表单提交时，将contenteditable的内容保存到隐藏字段
+    document.querySelector('form').addEventListener('submit', function(e) {
+        var editor = document.getElementById('content-editor');
+        var hiddenInput = document.getElementById('hidden-content');
+        hiddenInput.value = editor.innerHTML;
+    });
+</script>
+{% endblock %}
+{% endblock %}

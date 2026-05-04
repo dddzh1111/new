@@ -1,0 +1,12 @@
+flask
+flask-sqlalchemy
+flask-login
+flask-migrate
+werkzeug
+bootstrap-flask
+flask-wtf
+email-validator
+paddleocr
+sentence-transformers
+faiss-cpu
+chart.js

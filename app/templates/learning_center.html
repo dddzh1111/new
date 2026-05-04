@@ -1,0 +1,100 @@
+{% extends "dashboard_base.html" %}
+
+{% block dashboard_content %}
+<div class="card shadow-sm border-0 p-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-0">学习中心</h2>
+            {% if request.args.get('q') %}
+                <p class="text-muted mb-0 mt-1 small">搜索结果: "{{ request.args.get('q') }}"</p>
+            {% endif %}
+        </div>
+        {% if current_user.role == 'teacher' %}
+            <div class="btn-group">
+                <a href="{{ url_for('main.upload_video') }}" class="btn btn-primary">上传视频</a>
+                <a href="{{ url_for('main.upload_resource') }}" class="btn btn-success">上传图书资源</a>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Nav tabs -->
+    <ul class="nav nav-tabs mb-4" id="learningTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="video-tab" data-bs-toggle="tab" data-bs-target="#video-pane" type="button" role="tab">教学视频</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="resource-tab" data-bs-toggle="tab" data-bs-target="#resource-pane" type="button" role="tab">图书资源</button>
+        </li>
+    </ul>
+
+    <!-- Tab content -->
+    <div class="tab-content" id="learningTabsContent">
+        <!-- Video Pane -->
+        <div class="tab-pane fade show active" id="video-pane" role="tabpanel">
+            <div class="row">
+                {% if videos %}
+                    {% for video in videos %}
+                        <div class="col-md-4 mb-4">
+                            <div class="card h-100 shadow-sm border-0">
+                                <div class="ratio ratio-16x9 bg-dark rounded-top">
+                                    <video class="rounded-top">
+                                        <source src="{{ url_for('static', filename='uploads/' + video.filename) }}" type="video/mp4">
+                                    </video>
+                                </div>
+                                <div class="card-body">
+                                    <h5 class="card-title">{{ video.title }}</h5>
+                                    <h6 class="card-subtitle mb-2 text-muted">{{ video.grade }} - {{ video.subject }}</h6>
+                                    <p class="card-text small text-secondary">播放次数: {{ video.views }}</p>
+                                </div>
+                                <div class="card-footer bg-white border-top-0 d-flex gap-2 pb-3">
+                                    <a href="{{ url_for('main.watch_video', video_id=video.id) }}" class="btn btn-outline-primary btn-sm flex-fill">在线观看</a>
+                                    <a href="{{ url_for('static', filename='uploads/' + video.filename) }}" download class="btn btn-outline-secondary btn-sm flex-fill">下载离线</a>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="col-12 text-center py-5">
+                        <p class="text-muted">目前暂无视频资源</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Resource Pane -->
+        <div class="tab-pane fade" id="resource-pane" role="tabpanel">
+            <div class="row">
+                {% if resources %}
+                    {% for resource in resources %}
+                        <div class="col-md-4 mb-4">
+                            <div class="card h-100 shadow-sm border-0">
+                                <div class="card-body text-center py-4">
+                                    <div class="display-4 text-primary mb-3">
+                                        {% if resource.file_type == 'pdf' %}
+                                            <i class="bi bi-file-earmark-pdf"></i>
+                                        {% elif resource.file_type in ['doc', 'docx'] %}
+                                            <i class="bi bi-file-earmark-word"></i>
+                                        {% else %}
+                                            <i class="bi bi-file-earmark-text"></i>
+                                        {% endif %}
+                                    </div>
+                                    <h5 class="card-title">{{ resource.title }}</h5>
+                                    <h6 class="card-subtitle mb-3 text-muted">{{ resource.grade }} - {{ resource.subject }}</h6>
+                                    <div class="d-flex gap-2">
+                                        <a href="{{ url_for('main.view_resource', resource_id=resource.id) }}" class="btn btn-outline-primary btn-sm flex-fill">在线查阅</a>
+                                        <a href="{{ url_for('main.download_resource', resource_id=resource.id) }}" class="btn btn-outline-secondary btn-sm flex-fill">立即下载</a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="col-12 text-center py-5">
+                        <p class="text-muted">目前暂无图书资源</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

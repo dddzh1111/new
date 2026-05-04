@@ -1,0 +1,313 @@
+{% extends "dashboard_base.html" %}
+
+{% block dashboard_content %}
+<div class="card shadow-sm border-0 p-4">
+    <div class="d-flex align-items-center mb-4">
+        <div class="p-3 bg-primary bg-opacity-10 rounded-3 me-3">
+            <i class="bi bi-journal-text text-primary fs-3"></i>
+        </div>
+        <h5 class="mb-0">作业详情</h5>
+    </div>
+
+    <div class="mb-4">
+        <h6 class="mb-2">作业信息</h6>
+        <div class="p-3 bg-light rounded">
+            <p><strong>标题:</strong> {{ submission.title }}</p>
+            <p><strong>提交时间:</strong> {{ submission.submitted_at.strftime('%Y-%m-%d %H:%M') }}</p>
+            <p><strong>班级:</strong> {{ submission.classroom.name }}</p>
+            <p><strong>状态:</strong> 
+                {% if submission.status == 'pending' %}
+                <span class="badge bg-warning">待批改</span>
+                {% else %}
+                <span class="badge bg-success">已批改</span>
+                {% endif %}
+            </p>
+        </div>
+    </div>
+
+    {% if submission.content %}
+    <div class="mb-4">
+        <h6 class="mb-2">作业内容</h6>
+        <div class="p-3 bg-light rounded">
+            {{ submission.content|safe }}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if submission.image_filename %}
+    <div class="mb-4">
+        <h6 class="mb-2">上传图片</h6>
+        <div class="p-3 bg-light rounded">
+            <img src="{{ url_for('static', filename='uploads/homework/' + submission.image_filename) }}" class="img-fluid rounded shadow-sm" style="max-height: 400px; object-fit: contain;">
+        </div>
+    </div>
+    {% endif %}
+
+    {% if submission.status == 'completed' and submission.feedback %}
+    <div class="mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="mb-0">
+                <i class="bi bi-chat-square-text text-primary me-2"></i>
+                老师批改意见
+            </h6>
+            {% if current_user.role == 'teacher' %}
+            <span class="badge bg-success">已完成</span>
+            {% endif %}
+        </div>
+        <div class="p-4 bg-primary bg-opacity-10 rounded-lg border border-primary">
+            <div class="text-gray-700 leading-relaxed whitespace-pre-wrap">
+                {{ submission.feedback|safe }}
+            </div>
+            <div class="mt-3 pt-3 border-top">
+                <p class="text-sm text-muted mb-0">
+                    <i class="bi bi-clock me-1"></i>
+                    批改时间: {{ submission.graded_at.strftime('%Y-%m-%d %H:%M') }}
+                </p>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="mb-0">
+                <i class="bi bi-chat-square-text text-muted me-2"></i>
+                老师批改意见
+            </h6>
+        </div>
+        <div class="p-4 bg-light rounded text-center text-muted">
+            <i class="bi bi-clock fs-1 mb-2"></i>
+            <p class="mb-0">教师暂未处理</p>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if submission.ai_feedback %}
+    <div class="mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="mb-0">
+                <i class="bi bi-robot text-success me-2"></i>
+                AI批改意见
+            </h6>
+            <button id="ai-grade-btn" class="btn btn-outline-success btn-sm">
+                <i class="bi bi-arrow-clockwise me-1"></i> 重新AI批改
+            </button>
+        </div>
+        <div class="p-4 bg-success bg-opacity-10 rounded-lg border border-success" id="ai-feedback-content">
+            <div class="text-gray-700 leading-relaxed whitespace-pre-wrap">
+                {{ submission.ai_feedback|safe }}
+            </div>
+            <div class="mt-3 pt-3 border-top">
+                <p class="text-sm text-muted mb-0">
+                    <i class="bi bi-clock me-1"></i>
+                    AI批改时间: {{ submission.ai_graded_at.strftime('%Y-%m-%d %H:%M') if submission.ai_graded_at else '未知' }}
+                </p>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="mb-0 text-muted">
+                <i class="bi bi-robot me-2"></i>
+                AI批改意见
+            </h6>
+            <button id="ai-grade-btn" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-robot me-1"></i> AI批改
+            </button>
+        </div>
+        <div class="p-4 bg-light rounded text-center text-muted" id="ai-feedback-placeholder">
+            <i class="bi bi-robot fs-1 mb-2"></i>
+            <p class="mb-0">点击"AI批改"获取智能批改意见</p>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="mt-4 d-flex gap-2">
+        <a href="{{ url_for('main.homework') }}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i> 返回作业列表
+        </a>
+        {% if current_user.role == 'teacher' %}
+        <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteModal">
+            <i class="bi bi-trash me-1"></i> 删除作业
+        </button>
+        {% endif %}
+    </div>
+
+    <!-- 删除确认模态框 -->
+    {% if current_user.role == 'teacher' %}
+    <div class="modal fade" id="deleteModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">确认删除</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p>确定要删除这份作业吗？此操作不可恢复。</p>
+                    <p class="text-muted mb-0"><strong>作业标题:</strong> {{ submission.title }}</p>
+                    <p class="text-muted mb-0"><strong>提交学生:</strong> {{ submission.student.real_name or submission.student.username }}</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <form action="{{ url_for('main.delete_homework', submission_id=submission.id) }}" method="POST" class="d-inline">
+                        <button type="submit" class="btn btn-danger">确认删除</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<div id="ai-loading" class="mt-3 text-center" style="display: none;">
+    <div class="spinner-border text-primary" role="status" style="width: 2rem; height: 2rem;">
+        <span class="visually-hidden">加载中...</span>
+    </div>
+    <p class="mt-3 text-muted">AI正在分析作业内容，请稍候...</p>
+</div>
+
+<div id="debug-log" class="mt-3" style="display: none;">
+    <div class="card border-warning">
+        <div class="card-header bg-warning bg-opacity-10 d-flex justify-content-between align-items-center">
+            <h6 class="mb-0 text-warning"><i class="bi bi-bug me-2"></i>调试日志</h6>
+            <button type="button" class="btn-close" onclick="document.getElementById('debug-log').style.display='none'"></button>
+        </div>
+        <div class="card-body" style="max-height: 300px; overflow-y: auto; background-color: #f8f9fa; font-family: monospace; font-size: 12px;">
+            <pre id="debug-log-content" class="mb-0"></pre>
+        </div>
+    </div>
+</div>
+
+{% block dashboard_js %}
+<script>
+    // AI批改功能
+    document.getElementById('ai-grade-btn').addEventListener('click', function() {
+        var btnElement = this;
+        var loadingDiv = document.getElementById('ai-loading');
+        var debugLogDiv = document.getElementById('debug-log');
+        
+        // 显示加载状态
+        btnElement.disabled = true;
+        loadingDiv.style.display = 'block';
+        debugLogDiv.style.display = 'none';
+        
+        // 调用AI批改接口
+        fetch('{{ url_for("main.ai_grade", submission_id=submission.id) }}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(response => {
+            // 检查响应是否为JSON
+            var contentType = response.headers.get('content-type');
+            if (!contentType || !contentType.includes('application/json')) {
+                // 返回HTML说明可能未登录或出错
+                return response.text().then(text => {
+                    throw new Error('请求失败，请刷新页面重试');
+                });
+            }
+            return response.json();
+        })
+        .then(data => {
+            console.log('AI批改响应:', data);
+            
+            // 显示调试日志
+            if (data.debug_log && data.debug_log.length > 0) {
+                showDebugLog(data.debug_log);
+            }
+            
+            if (data.error) {
+                throw new Error(data.error);
+            }
+            
+            // 显示AI批改结果
+            var aiFeedbackHtml = `
+                <div class="mb-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h6 class="mb-0">
+                            <i class="bi bi-robot text-success me-2"></i>
+                            AI批改意见
+                        </h6>
+                        <button id="ai-grade-btn" class="btn btn-outline-success btn-sm" onclick="location.reload()">
+                            <i class="bi bi-arrow-clockwise me-1"></i> 重新AI批改
+                        </button>
+                    </div>
+                    <div class="p-4 bg-success bg-opacity-10 rounded-lg border border-success">
+                        <div class="text-gray-700 leading-relaxed whitespace-pre-wrap">
+                            ${data.feedback.replace(/\n/g, '<br>')}
+                        </div>
+                        <div class="mt-3 pt-3 border-top">
+                            <p class="text-sm text-muted mb-0">
+                                <i class="bi bi-clock me-1"></i>
+                                AI批改时间: ${new Date().toLocaleString('zh-CN')}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // 替换占位符或更新现有内容
+            var placeholder = document.getElementById('ai-feedback-placeholder');
+            if (placeholder) {
+                placeholder.parentElement.outerHTML = aiFeedbackHtml;
+            } else {
+                var existingContent = document.getElementById('ai-feedback-content');
+                if (existingContent) {
+                    existingContent.parentElement.outerHTML = aiFeedbackHtml;
+                }
+            }
+            
+            // 隐藏加载状态
+            loadingDiv.style.display = 'none';
+            
+            alert('AI批改完成！');
+        })
+        .catch(error => {
+            console.error('AI批改错误:', error);
+            
+            // 隐藏加载状态
+            btnElement.disabled = false;
+            loadingDiv.style.display = 'none';
+            
+            // 显示错误信息
+            alert('AI批改失败：' + error.message);
+        });
+    });
+    
+    // 显示调试日志的函数
+    function showDebugLog(logs) {
+        var debugLogDiv = document.getElementById('debug-log');
+        var debugLogContent = document.getElementById('debug-log-content');
+        
+        var formattedLogs = logs.map(function(log) {
+            if (log.startsWith('错误') || log.includes('失败')) {
+                return '<span style="color: red;">' + escapeHtml(log) + '</span>';
+            }
+            if (log.match(/^步骤\d+:/)) {
+                return '<span style="color: blue;">' + escapeHtml(log) + '</span>';
+            }
+            if (log.includes('成功') || log.includes('完成')) {
+                return '<span style="color: green;">' + escapeHtml(log) + '</span>';
+            }
+            return escapeHtml(log);
+        }).join('\n');
+        
+        debugLogContent.innerHTML = formattedLogs;
+        debugLogDiv.style.display = 'block';
+        
+        setTimeout(function() {
+            var cardBody = debugLogDiv.querySelector('.card-body');
+            cardBody.scrollTop = cardBody.scrollHeight;
+        }, 100);
+    }
+    
+    // HTML转义函数
+    function escapeHtml(text) {
+        var div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+</script>
+{% endblock %}
+{% endblock %}

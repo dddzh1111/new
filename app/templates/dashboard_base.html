@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block extra_css %}
+<style>
+    .dashboard-container {
+        display: flex;
+        min-height: calc(100vh - 56px);
+    }
+    .sidebar {
+        width: 240px;
+        background-color: #4e5bc4;
+        color: white;
+        padding-top: 20px;
+        flex-shrink: 0;
+    }
+    .sidebar-user {
+        text-align: center;
+        padding: 20px;
+        border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .sidebar-avatar {
+        width: 80px;
+        height: 80px;
+        border-radius: 50%;
+        background-color: #ddd;
+        margin-bottom: 10px;
+        display: inline-block;
+        overflow: hidden;
+    }
+    .sidebar-avatar img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    .sidebar-nav .nav-link {
+        color: rgba(255,255,255,0.8);
+        padding: 12px 25px;
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        transition: all 0.3s;
+        text-decoration: none;
+    }
+    .sidebar-nav .nav-link:hover, .sidebar-nav .nav-link.active {
+        background-color: rgba(255,255,255,0.1);
+        color: white;
+    }
+    .sidebar-nav .nav-link.red-link {
+        color: #ff4d4d;
+        font-weight: bold;
+    }
+    .sidebar-nav .nav-link.red-link:hover {
+        background-color: rgba(255,77,77,0.1);
+    }
+    .sidebar-nav .nav-link i {
+        font-size: 1.2rem;
+    }
+    .main-content {
+        flex-grow: 1;
+        background-color: #f4f7fa;
+        padding: 30px;
+        overflow-x: hidden;
+    }
+</style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.1/font/bootstrap-icons.css">
+{% block dashboard_css %}{% endblock %}
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+    <div class="sidebar">
+        <div class="sidebar-user">
+            <div class="sidebar-avatar">
+                <img src="{{ url_for('static', filename='uploads/avatars/' + current_user.avatar) }}" onerror="this.src='https://via.placeholder.com/80?text=User'" alt="Avatar">
+            </div>
+            <h6 class="mb-0">{{ current_user.real_name or current_user.username }}</h6>
+        </div>
+        <div class="sidebar-nav mt-3">
+            <a href="{{ url_for('main.learning_center') }}" class="nav-link {{ 'active' if request.endpoint == 'main.learning_center' }}"><i class="bi bi-journal-bookmark"></i> 课程</a>
+            <a href="{{ url_for('main.profile') }}" class="nav-link {{ 'active' if request.endpoint == 'main.profile' }}"><i class="bi bi-person-circle"></i> 个人中心</a>
+            <a href="{{ url_for('main.my_classes') }}" class="nav-link {{ 'active' if request.endpoint == 'main.my_classes' }}"><i class="bi bi-collection"></i> 我的班级</a>
+            <a href="{{ url_for('main.dashboard') }}" class="nav-link red-link {{ 'active' if request.endpoint == 'main.dashboard' }}"><i class="bi bi-calendar-check"></i> 今日学习</a>
+            <a href="{{ url_for('main.homework') }}" class="nav-link {{ 'active' if request.endpoint == 'main.homework' }}"><i class="bi bi-journal-text"></i> {% if current_user.role == 'student' %}作业提交{% else %}作业批改{% endif %}</a>
+            {% if current_user.role != 'teacher' %}
+                <a href="{{ url_for('main.messages') }}" class="nav-link red-link {{ 'active' if request.endpoint == 'main.messages' }}"><i class="bi bi-chat"></i> 消息</a>
+            {% endif %}
+        </div>
+    </div>
+    <div class="main-content">
+        {% block dashboard_content %}{% endblock %}
+    </div>
+</div>
+{% endblock %}

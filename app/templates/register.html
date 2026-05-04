@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card shadow-sm">
+                <div class="card-body p-5">
+                    <h3 class="card-title text-center mb-4">加入乡村助学平台</h3>
+                    <form method="POST">
+                        <div class="mb-3">
+                            <label for="username" class="form-label">用户名</label>
+                            <input type="text" name="username" class="form-control" id="username" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="real_name" class="form-label">真实姓名</label>
+                            <input type="text" name="real_name" class="form-control" id="real_name" placeholder="例如: 邓志豪" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">身份角色</label>
+                            <div class="d-flex gap-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="role" id="student" value="student" checked>
+                                    <label class="form-check-label" for="student">学生</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="role" id="teacher" value="teacher">
+                                    <label class="form-check-label" for="teacher">教师</label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mb-3" id="student-id-container">
+                            <label for="student_id_num" class="form-label">学号</label>
+                            <input type="text" name="student_id_num" class="form-control" id="student_id_num" placeholder="请输入您的学号" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="password" class="form-label">密码</label>
+                            <input type="password" name="password" class="form-control" id="password" required>
+                        </div>
+                        <div class="mb-4">
+                            <label for="school_id" class="form-label">所属学校</label>
+                            <select name="school_id" class="form-select" id="school_id" required>
+                                <option value="" selected disabled>选择你的学校</option>
+                                {% for school in schools %}
+                                    <option value="{{ school.id }}">{{ school.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary">立即注册</button>
+                        </div>
+                    </form>
+                    <div class="text-center mt-3">
+                        <p>已有账号？ <a href="{{ url_for('auth.login') }}">点击登录</a></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // 监听身份角色选择变化
+    document.querySelectorAll('input[name="role"]').forEach(radio => {
+        radio.addEventListener('change', function() {
+            const studentIdContainer = document.getElementById('student-id-container');
+            const studentIdInput = document.getElementById('student_id_num');
+            
+            if (this.value === 'teacher') {
+                // 选择教师角色，隐藏学号输入框
+                studentIdContainer.style.display = 'none';
+                studentIdInput.removeAttribute('required');
+            } else {
+                // 选择学生角色，显示学号输入框
+                studentIdContainer.style.display = 'block';
+                studentIdInput.setAttribute('required', 'required');
+            }
+        });
+    });
+</script>
+{% endblock %}

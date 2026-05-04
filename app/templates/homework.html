@@ -1,0 +1,245 @@
+{% extends "dashboard_base.html" %}
+
+{% block dashboard_content %}
+<div class="card shadow-sm border-0 p-3" style="max-width: 100%;">
+    <div class="d-flex align-items-center mb-3">
+        <div class="p-3 bg-primary bg-opacity-10 rounded-3 me-3">
+            <i class="bi bi-journal-text text-primary fs-3"></i>
+        </div>
+        <h5 class="mb-0">{% if role == 'student' %}作业提交{% else %}作业批改{% endif %}</h5>
+    </div>
+
+    {% if role == 'student' %}
+    <div class="mb-3">
+        <a href="{{ url_for('main.submit_homework') }}" class="btn btn-primary rounded-lg">提交作业</a>
+    </div>
+    {% endif %}
+
+    {% if submissions %}
+    <div class="space-y-4">
+        {% for submission in submissions %}
+        <div class="bg-white rounded-lg shadow-sm p-3 border border-gray-100">
+            <!-- 状态标签和操作按钮区域 -->
+            <div class="d-flex justify-content-end align-items-center mb-2">
+                <span class="badge {% if submission.status == 'pending' %}bg-warning{% else %}bg-success{% endif %} rounded-pill me-2">
+                    {% if submission.status == 'pending' %}待批改{% else %}已批改{% endif %}
+                </span>
+                {% if role == 'teacher' %}
+                {% if submission.status == 'pending' %}
+                <a href="{{ url_for('main.grade_homework', submission_id=submission.id) }}" class="btn btn-outline-primary btn-sm rounded-lg me-1">
+                    <i class="bi bi-pencil me-1"></i>批改
+                </a>
+                <button type="button" class="btn btn-outline-danger btn-sm rounded-lg" data-bs-toggle="modal" data-bs-target="#deleteModal{{ submission.id }}">
+                    <i class="bi bi-trash me-1"></i>删除
+                </button>
+                {% else %}
+                <a href="{{ url_for('main.grade_homework', submission_id=submission.id) }}" class="btn btn-outline-success btn-sm rounded-lg me-1">
+                    <i class="bi bi-pencil-square me-1"></i>继续批改
+                </a>
+                <a href="{{ url_for('main.homework_detail', submission_id=submission.id) }}" class="btn btn-outline-info btn-sm rounded-lg me-1">
+                    <i class="bi bi-eye me-1"></i>查看详情
+                </a>
+                <button type="button" class="btn btn-outline-danger btn-sm rounded-lg" data-bs-toggle="modal" data-bs-target="#deleteModal{{ submission.id }}">
+                    <i class="bi bi-trash me-1"></i>删除
+                </button>
+                {% endif %}
+                {% endif %}
+            </div>
+            
+            <!-- 作业内容区域 -->
+            <div class="mb-3" style="cursor: pointer;" onclick="{% if role == 'teacher' %}window.location.href='{{ url_for('main.homework_detail', submission_id=submission.id) }}'{% else %}window.location.href='{{ url_for('main.homework_detail', submission_id=submission.id) }}'{% endif %}">
+                <h6 class="font-medium text-gray-900 mb-2">{{ submission.title }}</h6>
+                {% if role == 'teacher' %}
+                <p class="small text-muted mb-1">提交学生: {{ submission.student.real_name or submission.student.username }}</p>
+                <p class="small text-muted mb-1">班级: {{ submission.classroom.name }}</p>
+                {% else %}
+                <p class="small text-muted mb-1">提交时间: {{ submission.submitted_at.strftime('%Y-%m-%d %H:%M') }}</p>
+                <p class="small text-muted mb-1">班级: {{ submission.classroom.name }}</p>
+                {% endif %}
+            </div>
+            
+            {% if submission.content %}
+            <div class="mb-3 text-sm word-break-all">{{ submission.content|safe }}</div>
+            {% endif %}
+            
+            {% if submission.image_filename %}
+            <div class="mb-3">
+                <img src="{{ url_for('static', filename='uploads/homework/' + submission.image_filename) }}" class="img-fluid rounded shadow-sm" style="max-height: 250px; object-fit: contain; max-width: 100%;">
+            </div>
+            {% endif %}
+            
+            {% if role == 'student' and submission.status == 'completed' %}
+            <div class="mt-4 p-4 bg-light rounded-lg border border-gray-100">
+                <div class="flex items-center mb-3">
+                    <i class="bi bi-chat-square-text text-primary fs-2 mr-2"></i>
+                    <h6 class="text-primary font-medium">老师批改意见</h6>
+                </div>
+                <div class="text-gray-700 leading-relaxed whitespace-pre-wrap max-h-96 overflow-y-auto pr-2 word-break-all">
+                    {{ submission.feedback|safe }}
+                </div>
+                <div class="mt-3 pt-3 border-t border-gray-100">
+                    <p class="text-sm text-gray-500">批改时间: {{ submission.graded_at.strftime('%Y-%m-%d %H:%M') }}</p>
+                </div>
+            </div>
+            {% endif %}
+            
+            {% if role == 'student' and submission.ai_feedback %}
+            <div class="mt-4 p-4 bg-success bg-opacity-10 rounded-lg border border-success">
+                <div class="flex items-center mb-3">
+                    <i class="bi bi-robot text-success fs-2 mr-2"></i>
+                    <h6 class="text-success font-medium">AI批改意见</h6>
+                </div>
+                <div class="text-gray-700 leading-relaxed whitespace-pre-wrap max-h-96 overflow-y-auto pr-2 word-break-all">
+                    {{ submission.ai_feedback|safe }}
+                </div>
+                <div class="mt-3 pt-3 border-t border-success">
+                    <p class="text-sm text-gray-500">AI批改时间: {{ submission.ai_graded_at.strftime('%Y-%m-%d %H:%M') if submission.ai_graded_at else '未知' }}</p>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+        
+        <!-- 删除确认模态框 -->
+        {% if role == 'teacher' %}
+        <div class="modal fade" id="deleteModal{{ submission.id }}" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">确认删除</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p>确定要删除这份作业吗？此操作不可恢复。</p>
+                        <p class="text-muted mb-0"><strong>作业标题:</strong> {{ submission.title }}</p>
+                        <p class="text-muted mb-0"><strong>提交学生:</strong> {{ submission.student.real_name or submission.student.username }}</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                        <form action="{{ url_for('main.delete_homework', submission_id=submission.id) }}" method="POST" class="d-inline">
+                            <button type="submit" class="btn btn-danger">确认删除</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-center py-6 bg-white rounded-lg shadow-sm">
+        <i class="bi bi-journal-text text-muted fs-4 mb-3"></i>
+        <p class="text-muted">
+            {% if role == 'student' %}
+            您还没有提交任何作业
+            {% else %}
+            暂无待批改的作业
+            {% endif %}
+        </p>
+        {% if role == 'student' %}
+        <a href="{{ url_for('main.submit_homework') }}" class="btn btn-primary mt-3 rounded-lg">提交作业</a>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block dashboard_css %}
+<style>
+    .space-y-4 > * + * {
+        margin-top: 1rem;
+    }
+    
+    .flex {
+        display: flex;
+    }
+    
+    .items-center {
+        align-items: center;
+    }
+    
+    .justify-end {
+        justify-content: flex-end;
+    }
+    
+    .font-medium {
+        font-weight: 500;
+    }
+    
+    .text-gray-900 {
+        color: #111827;
+    }
+    
+    .text-gray-700 {
+        color: #374151;
+    }
+    
+    .text-gray-500 {
+        color: #6b7280;
+    }
+    
+    .bg-light {
+        background-color: #f8f9fa;
+    }
+    
+    .bg-white {
+        background-color: #ffffff;
+    }
+    
+    .border-gray-100 {
+        border-color: #f3f4f6;
+    }
+    
+    .rounded-lg {
+        border-radius: 0.5rem;
+    }
+    
+    .rounded-full {
+        border-radius: 9999px;
+    }
+    
+    .shadow-sm {
+        box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    }
+    
+    .p-3 {
+        padding: 0.75rem;
+    }
+    
+    .py-6 {
+        padding-top: 1.5rem;
+        padding-bottom: 1.5rem;
+    }
+    
+    .mt-3 {
+        margin-top: 0.75rem;
+    }
+    
+    .mb-2 {
+        margin-bottom: 0.5rem;
+    }
+    
+    .mb-3 {
+        margin-bottom: 0.75rem;
+    }
+    
+    .mr-2 {
+        margin-right: 0.5rem;
+    }
+    
+    .ms-2 {
+        margin-left: 0.5rem;
+    }
+    
+    .max-h-48 {
+        max-height: 12rem;
+    }
+    
+    .overflow-y-auto {
+        overflow-y: auto;
+    }
+    
+    .word-break-all {
+        word-break: break-all;
+    }
+</style>
+{% endblock %}

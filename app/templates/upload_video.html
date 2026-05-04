@@ -1,0 +1,49 @@
+{% extends "dashboard_base.html" %}
+
+{% block dashboard_content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-5">
+                <h3 class="card-title text-center mb-4">上传教学视频</h3>
+                <form method="POST" enctype="multipart/form-data">
+                    <div class="mb-3">
+                        <label for="title" class="form-label">视频标题</label>
+                        <input type="text" name="title" class="form-control" id="title" placeholder="例如: 七年级数学-一元一次方程" required>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col">
+                            <label for="grade" class="form-label">年级</label>
+                            <select name="grade" class="form-select" id="grade" required>
+                                <option value="" disabled selected>选择年级</option>
+                                <option value="七年级">七年级</option>
+                                <option value="八年级">八年级</option>
+                                <option value="九年级">九年级</option>
+                            </select>
+                        </div>
+                        <div class="col">
+                            <label for="subject" class="form-label">科目</label>
+                            <select name="subject" class="form-select" id="subject" required>
+                                <option value="" disabled selected>选择科目</option>
+                                <option value="数学">数学</option>
+                                <option value="语文">语文</option>
+                                <option value="英语">英语</option>
+                                <option value="物理">物理</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <label for="video_file" class="form-label">选择视频文件 (.mp4, ≤100MB)</label>
+                        <input type="file" name="video_file" class="form-control" id="video_file" accept=".mp4" required>
+                        <div class="form-text">请确保视频文件格式为 MP4。</div>
+                    </div>
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary">开始上传</button>
+                        <a href="{{ url_for('main.learning_center') }}" class="btn btn-outline-secondary">取消</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

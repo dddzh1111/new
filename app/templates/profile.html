@@ -1,0 +1,144 @@
+{% extends "dashboard_base.html" %}
+
+{% block dashboard_content %}
+<div class="card shadow-sm border-0 p-4">
+    <div class="d-flex align-items-center mb-4">
+        <div class="p-3 bg-primary bg-opacity-10 rounded-3 me-3">
+            <i class="bi bi-person-badge text-primary fs-3"></i>
+        </div>
+        <h5 class="mb-0">账号管理</h5>
+    </div>
+
+    <!-- Nav tabs -->
+    <ul class="nav nav-tabs mb-4 border-0 border-bottom" id="profileTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active px-4 py-2 border-0 border-bottom border-3 border-transparent" id="info-tab" data-bs-toggle="tab" data-bs-target="#info-pane" type="button" role="tab">基本资料</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link px-4 py-2 border-0 border-bottom border-3 border-transparent" id="avatar-tab" data-bs-toggle="tab" data-bs-target="#avatar-pane" type="button" role="tab">修改头像</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link px-4 py-2 border-0 border-bottom border-3 border-transparent" id="pwd-tab" data-bs-toggle="tab" data-bs-target="#pwd-pane" type="button" role="tab">密码管理</button>
+        </li>
+
+    </ul>
+
+    <!-- Tab content -->
+    <div class="tab-content mt-4" id="profileTabsContent">
+        <!-- Basic Info -->
+        <div class="tab-pane fade show active" id="info-pane" role="tabpanel">
+            <form method="POST" action="{{ url_for('main.update_profile') }}">
+                <div class="row mb-4">
+                    <label class="col-sm-2 col-form-label text-muted">姓名</label>
+                    <div class="col-sm-6">
+                        <input type="text" name="real_name" class="form-control border-0 bg-light" value="{{ current_user.real_name or '' }}" placeholder="未填写">
+                    </div>
+                </div>
+                <div class="row mb-4">
+                    <label class="col-sm-2 col-form-label text-muted">学号</label>
+                    <div class="col-sm-6">
+                        <input type="text" name="student_id_num" class="form-control border-0 bg-light" value="{{ current_user.student_id_num or '' }}" placeholder="未填写">
+                    </div>
+                </div>
+                <div class="row mb-4">
+                    <label class="col-sm-2 col-form-label text-muted">性别</label>
+                    <div class="col-sm-6 d-flex align-items-center gap-4">
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="gender" id="gender-m" value="男" {{ 'checked' if current_user.gender == '男' }}>
+                            <label class="form-check-label" for="gender-m">男</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="gender" id="gender-f" value="女" {{ 'checked' if current_user.gender == '女' }}>
+                            <label class="form-check-label" for="gender-f">女</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="row mb-4">
+                    <label class="col-sm-2 col-form-label text-muted">手机号</label>
+                    <div class="col-sm-6">
+                        <input type="text" name="phone" class="form-control border-0 bg-light" value="{{ current_user.phone or '' }}" placeholder="未填写">
+                    </div>
+                </div>
+                <div class="row mb-4">
+                    <label class="col-sm-2 col-form-label text-muted">所属学校</label>
+                    <div class="col-sm-6">
+                        <p class="mb-0 mt-2">{{ current_user.school.name }}</p>
+                        <p class="small text-muted">学号: {{ current_user.student_id_num or '未填写' }}</p>
+                    </div>
+                </div>
+                <div class="row mb-4">
+                    <div class="col-sm-6 offset-sm-2">
+                        <button type="submit" class="btn btn-primary px-4">保存修改</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+        
+        <!-- Avatar Update -->
+        <div class="tab-pane fade" id="avatar-pane" role="tabpanel">
+            <div class="row align-items-center mb-4">
+                <div class="col-sm-2 text-muted">当前头像</div>
+                <div class="col-sm-6">
+                    <img src="{{ url_for('static', filename='uploads/avatars/' + current_user.avatar) }}" class="rounded-circle" style="width: 100px; height: 100px; object-fit: cover;" onerror="this.src='https://via.placeholder.com/100?text=User'">
+                </div>
+            </div>
+            <form method="POST" action="{{ url_for('main.update_avatar') }}" enctype="multipart/form-data">
+                <div class="row mb-4">
+                    <label class="col-sm-2 col-form-label text-muted">上传新头像</label>
+                    <div class="col-sm-6">
+                        <input type="file" name="avatar" class="form-control" accept="image/*" required>
+                    </div>
+                </div>
+                <div class="row mb-4">
+                    <div class="col-sm-6 offset-sm-2">
+                        <button type="submit" class="btn btn-primary px-4">更新头像</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+        
+        <!-- Password Update -->
+        <div class="tab-pane fade" id="pwd-pane" role="tabpanel">
+            <form method="POST" action="{{ url_for('main.change_password') }}">
+                <div class="row mb-4">
+                    <label class="col-sm-3 col-form-label text-muted">当前密码</label>
+                    <div class="col-sm-6">
+                        <input type="password" name="old_password" class="form-control" required>
+                    </div>
+                </div>
+                <div class="row mb-4">
+                    <label class="col-sm-3 col-form-label text-muted">新密码</label>
+                    <div class="col-sm-6">
+                        <input type="password" name="new_password" class="form-control" required>
+                    </div>
+                </div>
+                <div class="row mb-4">
+                    <label class="col-sm-3 col-form-label text-muted">确认新密码</label>
+                    <div class="col-sm-6">
+                        <input type="password" name="confirm_password" class="form-control" required>
+                    </div>
+                </div>
+                <div class="row mb-4">
+                    <div class="col-sm-6 offset-sm-3">
+                        <button type="submit" class="btn btn-primary px-4">修改密码</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+    </div>
+</div>
+{% endblock %}
+
+{% block dashboard_css %}
+<style>
+    .nav-tabs .nav-link {
+        color: #666;
+        font-weight: 500;
+    }
+    .nav-tabs .nav-link.active {
+        color: #dc3545;
+        border-bottom-color: #dc3545 !important;
+    }
+</style>
+{% endblock %}

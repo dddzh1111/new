@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="hero-section">
+    <div class="container">
+        <div class="row align-items-center">
+            <div class="col-lg-6">
+                <h1 class="display-4 fw-bold mb-4">乡村助学平台</h1>
+                <p class="lead mb-4">让优质教育资源跨越鸿沟，助力每一位乡村学子。提供低门槛视频分发、离线学习与 AI 智能作业辅导。</p>
+                <div class="mt-5">
+                    <a href="{{ url_for('main.learning_center') }}" class="btn btn-primary btn-lg px-5 py-3 fs-4 shadow-lg rounded-pill">进入学习中心</a>
+                </div>
+            </div>
+            <div class="col-lg-6 text-center">
+                <h2 class="display-3 fw-bold text-white">乡村助学通</h2>
+                <hr class="bg-white" style="height: 2px; width: 50%; margin: 20px auto;">
+                <p class="h4 text-white">让教与学更加高效</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="container mt-5">
+    <div class="row text-center">
+        <div class="col-md-4 mb-4">
+            <div class="card h-100 border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="display-5 text-primary mb-3"><i class="bi bi-play-circle"></i></div>
+                    <h5 class="card-title">教学视频中心</h5>
+                    <p class="card-text">教师录制并分享微课，学生可在线播放或下载离线观看。</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-4">
+            <div class="card h-100 border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="display-5 text-primary mb-3"><i class="bi bi-journal-text"></i></div>
+                    <h5 class="card-title">离线资源包</h5>
+                    <p class="card-text">即使在无网环境下，也能通过下载好的 PDF 讲义与习题集继续学习。</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-4">
+            <div class="card h-100 border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="display-5 text-primary mb-3"><i class="bi bi-cpu"></i></div>
+                    <h5 class="card-title">AI 智能初筛</h5>
+                    <p class="card-text">利用 AI 技术自动匹配例题与解题提示，提升学习效率。</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.1/font/bootstrap-icons.css">
+{% endblock %}

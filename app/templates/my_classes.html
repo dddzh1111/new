@@ -1,0 +1,139 @@
+{% extends "dashboard_base.html" %}
+
+{% block dashboard_content %}
+<div class="container-fluid">
+    <h2 class="mb-4">我的班级</h2>
+    
+    <!-- 教师视图 -->
+    {% if current_user.role == 'teacher' %}
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <h3 class="card-title mb-0">我创建的班级</h3>
+                <button class="btn btn-success btn-sm px-3 py-2 fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#createClassModal">
+                    <i class="bi bi-plus-circle me-1"></i>创建新班级
+                </button>
+            </div>
+            <div class="card-body">
+                {% if managed_classes %}
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>班级名称</th>
+                                <th>邀请码</th>
+                                <th>学生人数</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for classroom in managed_classes %}
+                                <tr>
+                                    <td>{{ classroom.name }}</td>
+                                    <td><span class="badge bg-info fs-6">{{ classroom.invite_code }}</span></td>
+                                    <td>{{ classroom.students.count() }}</td>
+                                    <td>
+                                        <a href="{{ url_for('main.manage_class', class_id=classroom.id) }}" class="btn btn-sm btn-primary">管理班级</a>
+                                        <button class="btn btn-sm btn-danger ms-1" data-bs-toggle="modal" data-bs-target="#deleteClassModal{{ classroom.id }}">删除班级</button>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% else %}
+                    <p class="text-muted">您还没有创建班级，点击下方按钮创建新班级。</p>
+                {% endif %}
+            </div>
+        </div>
+    {% else %}
+        <!-- 学生视图 -->
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <h3 class="card-title mb-0">我的班级</h3>
+            </div>
+            <div class="card-body">
+                {% if student_classes %}
+                    <ul class="list-group">
+                        {% for classroom in student_classes %}
+                            <li class="list-group-item d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="mb-1">{{ classroom.name }}</h6>
+                                    <p class="text-muted mb-0">班主任: {{ classroom.teacher_obj.name }}</p>
+                                </div>
+                                <a href="{{ url_for('main.manage_class', class_id=classroom.id) }}" class="btn btn-sm btn-primary">查看详情</a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="text-muted">您还没有加入任何班级，请从下方选择班级加入。</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h3 class="card-title mb-0">加入班级</h3>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('main.join_by_code') }}" class="mb-4">
+                    <div class="mb-3">
+                        <label for="invite_code" class="form-label">邀请码</label>
+                        <input type="text" id="invite_code" name="invite_code" class="form-control" placeholder="请输入6位邀请码" maxlength="6" pattern="[A-Za-z0-9]{6}" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">加入班级</button>
+                </form>
+            </div>
+        </div>
+    {% endif %}
+</div>
+
+<!-- 创建班级模态框 -->
+{% if current_user.role == 'teacher' %}
+<div class="modal fade" id="createClassModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">创建新班级</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('main.create_class') }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">班级名称</label>
+                        <input type="text" name="class_name" class="form-control" placeholder="例如：七年级一班" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">创建</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 删除班级模态框 -->
+{% for classroom in managed_classes %}
+<div class="modal fade" id="deleteClassModal{{ classroom.id }}" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">确认删除</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>确定要删除班级 <strong>{{ classroom.name }}</strong> 吗？此操作将移除该班级及其所有相关数据，且无法撤销。</p>
+                {% if classroom.students.count() > 0 %}
+                <p class="text-warning">该班级当前有 {{ classroom.students.count() }} 名学生，删除后这些学生将不再属于该班级。</p>
+                {% endif %}
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <form method="POST" action="{{ url_for('main.delete_class', class_id=classroom.id) }}" class="d-inline">
+                    <button type="submit" class="btn btn-danger">删除班级</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endfor %}
+{% endif %}
+{% endblock %}

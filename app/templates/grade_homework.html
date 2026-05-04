@@ -1,0 +1,206 @@
+{% extends "dashboard_base.html" %}
+
+{% block dashboard_content %}
+<div class="card shadow-sm border-0 p-4">
+    <div class="d-flex align-items-center mb-4">
+        <div class="p-3 bg-primary bg-opacity-10 rounded-3 me-3">
+            <i class="bi bi-pencil text-primary fs-3"></i>
+        </div>
+        <h5 class="mb-0">批改作业</h5>
+    </div>
+
+    <div class="mb-4">
+        <h6 class="mb-2">作业信息</h6>
+        <div class="p-3 bg-light rounded">
+            <p><strong>标题:</strong> {{ submission.title }}</p>
+            <p><strong>提交学生:</strong> {{ submission.student.real_name or submission.student.username }}</p>
+            <p><strong>班级:</strong> {{ submission.classroom.name }}</p>
+            <p><strong>提交时间:</strong> {{ submission.submitted_at.strftime('%Y-%m-%d %H:%M') }}</p>
+        </div>
+    </div>
+
+    {% if submission.content %}
+    <div class="mb-4">
+        <h6 class="mb-2">作业内容</h6>
+        <div class="p-3 bg-light rounded">
+            {{ submission.content|safe }}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if submission.image_filename %}
+    <div class="mb-4">
+        <h6 class="mb-2">上传图片</h6>
+        <div class="p-3 bg-light rounded">
+            <img src="{{ url_for('static', filename='uploads/homework/' + submission.image_filename) }}" class="img-fluid rounded shadow-sm" style="max-height: 400px; object-fit: contain;">
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="mb-6">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="mb-0 font-medium text-gray-700">批改意见</h6>
+            <button id="ai-grade-btn" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-robot me-1"></i> AI 自动批改
+            </button>
+        </div>
+        <textarea name="feedback" id="feedback" class="form-control border border-gray-200 rounded-lg p-4" rows="8" placeholder="请输入批改意见，或使用AI自动批改" required style="resize: vertical;"></textarea>
+        <div id="ai-loading" class="mt-3 text-center" style="display: none;">
+            <div class="spinner-border text-primary" role="status" style="width: 2rem; height: 2rem;">
+                <span class="visually-hidden">加载中...</span>
+            </div>
+            <p class="mt-3 text-gray-600">AI正在分析作业内容，请稍候...</p>
+        </div>
+        <!-- 调试日志显示区域 -->
+        <div id="debug-log" class="mt-3" style="display: none;">
+            <div class="card border-warning">
+                <div class="card-header bg-warning bg-opacity-10 d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0 text-warning"><i class="bi bi-bug me-2"></i>调试日志</h6>
+                    <button type="button" class="btn-close" onclick="document.getElementById('debug-log').style.display='none'"></button>
+                </div>
+                <div class="card-body" style="max-height: 300px; overflow-y: auto; background-color: #f8f9fa; font-family: monospace; font-size: 12px;">
+                    <pre id="debug-log-content" class="mb-0"></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <form method="POST" action="{{ url_for('main.grade_homework', submission_id=submission.id) }}">
+        <input type="hidden" name="feedback" id="hidden-feedback">
+        
+        <div class="mt-4">
+            <button type="submit" class="btn btn-primary">完成批改</button>
+            <a href="{{ url_for('main.homework') }}" class="btn btn-outline-secondary ms-2">取消</a>
+        </div>
+    </form>
+</div>
+
+{% block dashboard_js %}
+<script>
+    // AI自动批改功能
+    document.getElementById('ai-grade-btn').addEventListener('click', function() {
+        // 显示加载状态
+        document.getElementById('ai-loading').style.display = 'block';
+        // 隐藏之前的调试日志
+        document.getElementById('debug-log').style.display = 'none';
+        
+        // 调用千问模型进行AI批改
+        fetch('{{ url_for('main.ai_grade', submission_id=submission.id) }}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(response => {
+            return response.json().then(data => {
+                if (!response.ok) {
+                    // 请求失败，但有JSON数据
+                    throw { status: response.status, data: data };
+                }
+                return data;
+            });
+        })
+        .then(data => {
+            // 调试：在控制台输出接收到的数据
+            console.log('=== AI批改响应数据 ===');
+            console.log('完整数据:', data);
+            console.log('debug_log:', data.debug_log);
+            console.log('error:', data.error);
+            console.log('feedback:', data.feedback ? '有反馈' : '无反馈');
+            
+            // 显示调试日志（如果有）
+            if (data.debug_log && data.debug_log.length > 0) {
+                console.log('调用showDebugLog, 日志数量:', data.debug_log.length);
+                showDebugLog(data.debug_log);
+            } else {
+                console.log('没有debug_log数据');
+            }
+            
+            if (data.error) {
+                throw new Error(data.error);
+            }
+            
+            // 填充批改意见
+            document.getElementById('feedback').value = data.feedback;
+            document.getElementById('hidden-feedback').value = data.feedback;
+            
+            // 隐藏加载状态
+            document.getElementById('ai-loading').style.display = 'none';
+            
+            // 提示用户
+            alert('AI批改完成，请查看并根据需要进行调整。');
+        })
+        .catch(error => {
+            // 隐藏加载状态
+            document.getElementById('ai-loading').style.display = 'none';
+            
+            // 调试：在控制台输出错误信息
+            console.log('=== AI批改错误 ===');
+            console.log('错误对象:', error);
+            console.log('错误消息:', error.message);
+            if (error.data) {
+                console.log('错误数据:', error.data);
+                console.log('错误数据中的debug_log:', error.data.debug_log);
+            }
+            
+            // 显示调试日志（如果有）
+            if (error.data && error.data.debug_log && error.data.debug_log.length > 0) {
+                console.log('调用showDebugLog显示错误日志');
+                showDebugLog(error.data.debug_log);
+            } else {
+                console.log('错误数据中没有debug_log');
+            }
+            
+            // 显示错误信息
+            alert('AI批改失败：' + error.message);
+        });
+    });
+    
+    // 显示调试日志的函数
+    function showDebugLog(logs) {
+        const debugLogDiv = document.getElementById('debug-log');
+        const debugLogContent = document.getElementById('debug-log-content');
+        
+        // 格式化日志内容
+        const formattedLogs = logs.map(log => {
+            // 高亮错误信息
+            if (log.startsWith('错误') || log.includes('失败')) {
+                return `<span style="color: red;">${escapeHtml(log)}</span>`;
+            }
+            // 高亮步骤信息
+            if (log.match(/^步骤\d+:/)) {
+                return `<span style="color: blue;">${escapeHtml(log)}</span>`;
+            }
+            // 高亮成功信息
+            if (log.includes('成功') || log.includes('完成')) {
+                return `<span style="color: green;">${escapeHtml(log)}</span>`;
+            }
+            return escapeHtml(log);
+        }).join('\n');
+        
+        debugLogContent.innerHTML = formattedLogs;
+        debugLogDiv.style.display = 'block';
+        
+        // 自动滚动到底部
+        setTimeout(() => {
+            const cardBody = debugLogDiv.querySelector('.card-body');
+            cardBody.scrollTop = cardBody.scrollHeight;
+        }, 100);
+    }
+    
+    // HTML转义函数
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+    
+    // 表单提交时，将textarea内容保存到隐藏字段
+    document.querySelector('form').addEventListener('submit', function(e) {
+        var feedbackTextarea = document.getElementById('feedback');
+        var hiddenFeedback = document.getElementById('hidden-feedback');
+        hiddenFeedback.value = feedbackTextarea.value;
+    });
+</script>
+{% endblock %}
+{% endblock %}
