@@ -49,6 +49,11 @@
                                 <div class="card-footer bg-white border-top-0 d-flex gap-2 pb-3">
                                     <a href="{{ url_for('main.watch_video', video_id=video.id) }}" class="btn btn-outline-primary btn-sm flex-fill">在线观看</a>
                                     <a href="{{ url_for('static', filename='uploads/' + video.filename) }}" download class="btn btn-outline-secondary btn-sm flex-fill">下载离线</a>
+                                    {% if current_user.role == 'teacher' %}
+                                    <button class="btn btn-outline-danger btn-sm delete-video-btn" data-video-id="{{ video.id }}">
+                                        <i class="bi bi-trash"></i> 删除
+                                    </button>
+                                    {% endif %}
                                 </div>
                             </div>
                         </div>
@@ -83,6 +88,11 @@
                                     <div class="d-flex gap-2">
                                         <a href="{{ url_for('main.view_resource', resource_id=resource.id) }}" class="btn btn-outline-primary btn-sm flex-fill">在线查阅</a>
                                         <a href="{{ url_for('main.download_resource', resource_id=resource.id) }}" class="btn btn-outline-secondary btn-sm flex-fill">立即下载</a>
+                                        {% if current_user.role == 'teacher' %}
+                                        <button class="btn btn-outline-danger btn-sm delete-resource-btn" data-resource-id="{{ resource.id }}">
+                                            <i class="bi bi-trash"></i> 删除
+                                        </button>
+                                        {% endif %}
                                     </div>
                                 </div>
                             </div>
@@ -97,4 +107,86 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block dashboard_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // 删除视频功能
+    document.querySelectorAll('.delete-video-btn').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var videoId = this.getAttribute('data-video-id');
+            var card = this.closest('.col-md-4');
+            
+            if (confirm('确定要删除这个视频吗？此操作不可恢复。')) {
+                fetch('/delete_video/' + videoId, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        // 移除视频卡片
+                        if (card) {
+                            card.remove();
+                        }
+                        alert('视频删除成功');
+                        // 如果没有视频了，显示暂无资源提示
+                        var remainingVideos = document.querySelectorAll('#video-pane .col-md-4');
+                        if (remainingVideos.length === 0) {
+                            location.reload();
+                        }
+                    } else {
+                        alert('删除失败：' + (data.error || '未知错误'));
+                    }
+                })
+                .catch(error => {
+                    console.error('删除错误:', error);
+                    alert('删除失败，请稍后重试');
+                });
+            }
+        });
+    });
+
+    // 删除图书资源功能
+    document.querySelectorAll('.delete-resource-btn').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var resourceId = this.getAttribute('data-resource-id');
+            var card = this.closest('.col-md-4');
+            
+            if (confirm('确定要删除这个图书资源吗？此操作不可恢复。')) {
+                fetch('/delete_resource/' + resourceId, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        // 移除资源卡片
+                        if (card) {
+                            card.remove();
+                        }
+                        alert('图书资源删除成功');
+                        // 如果没有资源了，显示暂无资源提示
+                        var remainingResources = document.querySelectorAll('#resource-pane .col-md-4');
+                        if (remainingResources.length === 0) {
+                            location.reload();
+                        }
+                    } else {
+                        alert('删除失败：' + (data.error || '未知错误'));
+                    }
+                })
+                .catch(error => {
+                    console.error('删除错误:', error);
+                    alert('删除失败，请稍后重试');
+                });
+            }
+        });
+    });
+});
+</script>
 {% endblock %}

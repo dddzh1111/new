@@ -1,11 +1,9 @@
-from flask import render_template, request, flash, redirect, url_for, current_app, jsonify, send_file
+from flask import render_template, request, flash, redirect, url_for, current_app, jsonify
 from flask_login import login_required, current_user
 from . import main
-from ..models import Video, Resource, db, Classroom, Task, User, HomeworkSubmission, Schedule, Message
+from ..models import Video, Resource, db, Classroom, Task, User, HomeworkSubmission, Schedule, Message, student_classroom
 from datetime import datetime
 import os
-import random
-import string
 from werkzeug.utils import secure_filename
 
 @main.route('/')
@@ -39,67 +37,34 @@ def learning_center():
 @main.route('/dashboard')
 @login_required
 def dashboard():
-    # Get schedule data for the user's classrooms (direct query, not using relationship)
-    schedule = None
-    if current_user.role == 'teacher':
-        managed_classes = current_user.managed_classrooms
-        if managed_classes:
-            schedule = Schedule.query.filter_by(classroom_id=managed_classes[0].id).first()
-    else:
-        classrooms = current_user.classrooms
-        if classrooms:
-            schedule = Schedule.query.filter_by(classroom_id=classrooms[0].id).first()
-    
     # Today's Learning (今日学习)
-    # 获取今天的开始和结束时间
-    from datetime import datetime, timedelta
-    today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
-    today_end = today_start + timedelta(days=1)
-    
     if current_user.role == 'teacher':
         # Teacher: Show published tasks and form to publish new ones
+        managed_classes = current_user.managed_classrooms
         videos = Video.query.filter_by(school_id=current_user.school_id).all()
         resources = Resource.query.filter_by(school_id=current_user.school_id).all()
-        # Get all tasks for the teacher's classrooms (only today's tasks)
-        today_homework = []
-        today_videos = []
-        today_resources = []
-        
+        # Get all tasks for the teacher's classrooms
+        tasks = []
         for classroom in managed_classes:
-            tasks = Task.query.filter(
-                Task.classroom_id == classroom.id,
-                Task.created_at >= today_start,
-                Task.created_at < today_end
-            ).all()
-            for task in tasks:
-                if task.type == 'homework':
-                    today_homework.append(task)
-                elif task.type == 'video' and task.video:
-                    today_videos.append(task)
-                elif task.type == 'resource' and task.resource:
-                    today_resources.append(task)
-        
+            classroom_tasks = Task.query.filter_by(classroom_id=classroom.id).all()
+            tasks.extend(classroom_tasks)
+        # Sort tasks by creation time (newest first)
+        tasks.sort(key=lambda x: x.created_at, reverse=True)
         return render_template('dashboard.html', 
                              title='今日学习', 
                              managed_classes=managed_classes,
                              videos=videos,
                              resources=resources,
-                             today_homework=today_homework,
-                             today_videos=today_videos,
-                             today_resources=today_resources,
-                             schedule=schedule)
+                             tasks=tasks)
     else:
-        # Student: Get all tasks for the student's classrooms (only today's tasks)
+        # Student: Get all tasks for the student's classrooms
+        classrooms = current_user.classrooms
         today_homework = []
         today_videos = []
         today_resources = []
         
         for classroom in classrooms:
-            tasks = Task.query.filter(
-                Task.classroom_id == classroom.id,
-                Task.created_at >= today_start,
-                Task.created_at < today_end
-            ).all()
+            tasks = Task.query.filter_by(classroom_id=classroom.id).all()
             for task in tasks:
                 if task.type == 'homework':
                     today_homework.append(task)
@@ -114,30 +79,48 @@ def dashboard():
                              title='今日学习', 
                              today_homework=today_homework,
                              today_videos=today_videos,
-                             today_resources=today_resources,
-                             schedule=schedule)
+                             today_resources=today_resources)
 
 @main.route('/messages')
 @login_required
 def messages():
     # Messages (消息)
-    received = current_user.received_messages
-    return render_template('messages.html', title='消息', messages=received)
+    # 获取所有与当前用户相关的消息（发送的和接收的）
+    all_messages = Message.query.filter(
+        db.or_(
+            Message.sender_id == current_user.id,
+            Message.recipient_id == current_user.id
+        )
+    ).order_by(Message.timestamp.desc()).all()
+    
+    # 如果是学生，自动获取班级教师信息
+    teacher = None
+    if current_user.role == 'student' and current_user.classrooms:
+        # 获取学生所在班级的教师
+        classroom = current_user.classrooms[0]
+        teacher = classroom.teacher_obj
+    
+    # 如果是教师，获取所管理班级的学生列表
+    students = []
+    if current_user.role == 'teacher':
+        # 获取教师管理的所有班级的学生
+        managed_classes = current_user.managed_classrooms
+        for classroom in managed_classes:
+            for student in classroom.students:
+                students.append(student)
+    
+    return render_template('messages.html', title='消息', messages=all_messages, teacher=teacher, students=students)
 
 @main.route('/send_message/<int:recipient_id>', methods=['POST'])
 @login_required
 def send_message(recipient_id):
-    if current_user.role != 'teacher':
-        flash('只有教师可以发送消息', 'danger')
-        return redirect(request.referrer)
-        
     content = request.form.get('content')
     if content:
         msg = Message(sender_id=current_user.id, recipient_id=recipient_id, content=content)
         db.session.add(msg)
         db.session.commit()
         flash('消息已发送', 'success')
-    return redirect(request.referrer)
+    return redirect(url_for('main.messages'))
 
 @main.route('/profile')
 @login_required
@@ -147,31 +130,32 @@ def profile():
 @main.route('/my_classes')
 @login_required
 def my_classes():
-    # 显式加载关系，避免AppenderQuery问题
-    if current_user.role == 'teacher':
-        managed_classes = list(current_user.managed_classrooms)
-        student_classes = []
-    else:
-        managed_classes = []
-        student_classes = list(current_user.classrooms)
-    
     available_classes = []
-    if current_user.role == 'student':
+    created_classes = []
+    
+    if current_user.role == 'teacher':
+        # 教师查看自己创建的班级
+        created_classes = Classroom.query.filter_by(teacher_id=current_user.id).all()
+    elif current_user.role == 'student':
         # 获取学校内所有班级，排除学生已经加入的班级
         school_classes = Classroom.query.filter_by(school_id=current_user.school_id).all()
-        student_class_ids = [c.id for c in student_classes]
+        student_class_ids = [c.id for c in current_user.classrooms]
         available_classes = [c for c in school_classes if c.id not in student_class_ids]
     
     return render_template('my_classes.html', title='我的班级', 
-                         available_classes=available_classes, 
-                         managed_classes=managed_classes,
-                         student_classes=student_classes)
+                          available_classes=available_classes,
+                          created_classes=created_classes)
 
 @main.route('/join_class', methods=['POST'])
 @login_required
 def join_class():
     if current_user.role != 'student':
         flash('只有学生可以加入班级', 'danger')
+        return redirect(url_for('main.my_classes'))
+    
+    # 检查学生是否已经加入了一个班级
+    if current_user.classrooms:
+        flash('每个学生只能加入一个班级', 'warning')
         return redirect(url_for('main.my_classes'))
     
     classroom_id = request.form.get('classroom_id')
@@ -197,12 +181,12 @@ def join_by_code():
         flash('只有学生可以加入班级', 'danger')
         return redirect(url_for('main.my_classes'))
     
-    invite_code = request.form.get('invite_code', '').strip().upper()
-    
-    if not invite_code:
-        flash('请输入邀请码', 'danger')
+    # 检查学生是否已经加入了一个班级
+    if current_user.classrooms:
+        flash('每个学生只能加入一个班级', 'warning')
         return redirect(url_for('main.my_classes'))
     
+    invite_code = request.form.get('invite_code')
     classroom = Classroom.query.filter_by(invite_code=invite_code).first()
     
     if not classroom:
@@ -210,12 +194,12 @@ def join_by_code():
         return redirect(url_for('main.my_classes'))
     
     if classroom in current_user.classrooms:
-        flash('您已经在该班级中', 'info')
+        flash('您已经加入了该班级', 'info')
         return redirect(url_for('main.my_classes'))
     
     current_user.classrooms.append(classroom)
     db.session.commit()
-    flash(f'成功加入班级：{classroom.name}', 'success')
+    flash(f'成功加入班级: {classroom.name}', 'success')
     return redirect(url_for('main.my_classes'))
 
 @main.route('/update_profile', methods=['POST'])
@@ -287,9 +271,12 @@ def create_class():
     
     class_name = request.form.get('class_name')
     
-    # 生成唯一6位邀请码（大写字母+数字）
+    # 生成唯一的6位邀请码
+    import random
+    import string
     while True:
         invite_code = ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
+        # 检查是否已存在
         if not Classroom.query.filter_by(invite_code=invite_code).first():
             break
     
@@ -300,41 +287,8 @@ def create_class():
         school_id=current_user.school_id
     )
     db.session.add(new_class)
-    db.session.flush()
-    
-    new_schedule = Schedule(classroom_id=new_class.id)
-    db.session.add(new_schedule)
     db.session.commit()
-    flash(f'班级 {class_name} 创建成功！邀请码：{invite_code}，请分享给学生用于加入班级。', 'success')
-    return redirect(url_for('main.my_classes'))
-
-@main.route('/delete_class/<int:class_id>', methods=['POST'])
-@login_required
-def delete_class(class_id):
-    if current_user.role != 'teacher':
-        flash('只有教师可以删除班级', 'danger')
-        return redirect(url_for('main.my_classes'))
-    
-    classroom = Classroom.query.get_or_404(class_id)
-    
-    if classroom.teacher_id != current_user.id:
-        flash('无权删除该班级', 'danger')
-        return redirect(url_for('main.my_classes'))
-    
-    class_name = classroom.name
-    student_count = classroom.students.count()
-    
-    # 删除该班级的所有作业提交记录
-    HomeworkSubmission.query.filter_by(classroom_id=class_id).delete()
-    
-    # 删除该班级的所有任务
-    Task.query.filter_by(classroom_id=class_id).delete()
-    
-    # 删除班级（会自动删除学生关联）
-    db.session.delete(classroom)
-    db.session.commit()
-    
-    flash(f'班级 {class_name} 已成功删除，{student_count} 名学生已移出该班级', 'success')
+    flash(f'班级 {class_name} 创建成功，邀请码：{invite_code}', 'success')
     return redirect(url_for('main.my_classes'))
 
 @main.route('/manage_class/<int:class_id>')
@@ -358,14 +312,45 @@ def manage_class(class_id):
     videos = Video.query.filter_by(school_id=current_user.school_id).all()
     resources = Resource.query.filter_by(school_id=current_user.school_id).all()
     
-    # 直接查询课程表，确保获取最新数据
+    # 获取课程表
     schedule = Schedule.query.filter_by(classroom_id=class_id).first()
+    
+    # 如果课程表不存在，创建一个新的
     if not schedule:
         schedule = Schedule(classroom_id=class_id)
         db.session.add(schedule)
         db.session.commit()
     
-    return render_template('manage_class.html', classroom=classroom, students=students, videos=videos, resources=resources, schedule=schedule)
+    return render_template('manage_class.html', classroom=classroom, students=students, 
+                          videos=videos, resources=resources, schedule=schedule)
+
+@main.route('/update_schedule/<int:class_id>', methods=['POST'])
+@login_required
+def update_schedule(class_id):
+    classroom = Classroom.query.get_or_404(class_id)
+    
+    # 只有教师可以编辑课程表
+    if classroom.teacher_id != current_user.id:
+        flash('无权编辑课程表', 'danger')
+        return redirect(url_for('main.manage_class', class_id=class_id))
+    
+    # 获取或创建课程表
+    schedule = Schedule.query.filter_by(classroom_id=class_id).first()
+    if not schedule:
+        schedule = Schedule(classroom_id=class_id)
+        db.session.add(schedule)
+    
+    # 更新课程表数据
+    days = ['mon', 'tue', 'wed', 'thu', 'fri']
+    for day in days:
+        for i in range(1, 8):
+            field_name = f'{day}_{i}'
+            value = request.form.get(field_name, '')
+            setattr(schedule, field_name, value)
+    
+    db.session.commit()
+    flash('课程表已更新', 'success')
+    return redirect(url_for('main.manage_class', class_id=class_id))
 
 @main.route('/add_student/<int:class_id>', methods=['POST'])
 @login_required
@@ -419,13 +404,53 @@ def update_student_info(student_id):
     flash(f'学生 {student.username} 的资料已更新', 'success')
     return redirect(request.referrer)
 
+@main.route('/delete_class/<int:class_id>', methods=['POST'])
+@login_required
+def delete_class(class_id):
+    try:
+        classroom = Classroom.query.get_or_404(class_id)
+        if classroom.teacher_id != current_user.id:
+            flash('无权删除该班级', 'danger')
+            return redirect(url_for('main.my_classes'))
+        
+        class_name = classroom.name
+        
+        # 删除班级相关的数据
+        # 1. 删除班级中的所有任务
+        Task.query.filter_by(classroom_id=class_id).delete()
+        
+        # 2. 删除班级中的所有作业提交
+        HomeworkSubmission.query.filter_by(classroom_id=class_id).delete()
+        
+        # 3. 删除课程表
+        Schedule.query.filter_by(classroom_id=class_id).delete()
+        
+        # 4. 解除所有学生与该班级的关联
+        # 注意：students 是动态查询对象，需要使用 delete 操作
+        db.session.execute(
+            student_classroom.delete().where(
+                student_classroom.c.classroom_id == class_id
+            )
+        )
+        
+        # 5. 最后删除班级
+        db.session.delete(classroom)
+        db.session.commit()
+        
+        flash(f'班级 {class_name} 已删除', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'删除班级失败：{str(e)}', 'danger')
+    
+    return redirect(url_for('main.my_classes'))
+
 @main.route('/create_task/<int:class_id>', methods=['POST'])
 @login_required
 def create_task(class_id):
     classroom = Classroom.query.get_or_404(class_id)
     if classroom.teacher_id != current_user.id:
         flash('无权发布任务', 'danger')
-        return redirect(url_for('main.dashboard'))
+        return redirect(url_for('main.my_classes'))
         
     title = request.form.get('title')
     task_type = request.form.get('type')
@@ -444,41 +469,6 @@ def create_task(class_id):
     db.session.add(new_task)
     db.session.commit()
     flash('今日任务已成功发布', 'success')
-    return redirect(url_for('main.dashboard'))
-
-@main.route('/update_schedule/<int:class_id>', methods=['POST'])
-@login_required
-def update_schedule(class_id):
-    if current_user.role != 'teacher':
-        flash('无权操作', 'danger')
-        return redirect(url_for('main.my_classes'))
-    
-    classroom = Classroom.query.get_or_404(class_id)
-    if classroom.teacher_id != current_user.id:
-        flash('无权修改该班级课程表', 'danger')
-        return redirect(url_for('main.my_classes'))
-    
-    # Get or create schedule for the classroom
-    schedule = Schedule.query.filter_by(classroom_id=class_id).first()
-    if not schedule:
-        schedule = Schedule(classroom_id=class_id)
-        db.session.add(schedule)
-        db.session.flush()
-    
-    # Update all schedule fields from form data
-    days = ['mon', 'tue', 'wed', 'thu', 'fri']
-    updated_fields = []
-    for day in days:
-        for period in range(1, 8):
-            key = f'{day}_{period}'
-            value = request.form.get(key, '')
-            setattr(schedule, key, value)
-            if value:
-                updated_fields.append(key)
-    
-    db.session.commit()
-    print(f"课程表更新成功: class_id={class_id}, 更新了 {len(updated_fields)} 个字段: {updated_fields[:3]}...")
-    flash('课程表已更新', 'success')
     return redirect(url_for('main.manage_class', class_id=class_id))
 
 @main.route('/upload_resource', methods=['GET', 'POST'])
@@ -585,43 +575,13 @@ def view_resource(resource_id):
     if resource.school_id != current_user.school_id:
         flash('无权查看该资源', 'danger')
         return redirect(url_for('main.learning_center'))
-    
-    return render_template('view_resource.html', title='查看资源', resource=resource)
+        
+    resource.downloads += 1
+    db.session.commit()
+    # Simple redirect to static file for "viewing"
+    return redirect(url_for('static', filename='uploads/' + resource.filename))
 
-@main.route('/resource/view/<int:resource_id>')
-@login_required
-def preview_resource(resource_id):
-    """在线预览资源文件（不触发下载）"""
-    resource = Resource.query.get_or_404(resource_id)
-    # Check if user belongs to the same school
-    if resource.school_id != current_user.school_id:
-        flash('无权查看该资源', 'danger')
-        return redirect(url_for('main.learning_center'))
-    
-    # 构建文件路径
-    file_path = os.path.join(current_app.config['UPLOAD_FOLDER'], resource.filename)
-    
-    if not os.path.exists(file_path):
-        flash('文件不存在', 'danger')
-        return redirect(url_for('main.learning_center'))
-    
-    # 根据文件类型设置MIME类型
-    mime_types = {
-        'pdf': 'application/pdf',
-        'doc': 'application/msword',
-        'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'txt': 'text/plain',
-    }
-    mime_type = mime_types.get(resource.file_type.lower(), 'application/octet-stream')
-    
-    # 发送文件供在线查看（as_attachment=False 表示在线预览而非下载）
-    return send_file(
-        file_path,
-        mimetype=mime_type,
-        as_attachment=False
-    )
-
-@main.route('/resource/download/<int:resource_id>')
+@main.route('/download_resource/<int:resource_id>')
 @login_required
 def download_resource(resource_id):
     resource = Resource.query.get_or_404(resource_id)
@@ -630,27 +590,66 @@ def download_resource(resource_id):
         flash('无权下载该资源', 'danger')
         return redirect(url_for('main.learning_center'))
     
-    # 增加下载计数
     resource.downloads += 1
     db.session.commit()
+    # Download the file
+    return redirect(url_for('static', filename='uploads/' + resource.filename))
+
+@main.route('/delete_video/<int:video_id>', methods=['POST'])
+@login_required
+def delete_video(video_id):
+    if current_user.role != 'teacher':
+        return jsonify({'success': False, 'error': '只有教师可以删除视频'}), 403
     
-    # 构建文件路径
-    file_path = os.path.join(current_app.config['UPLOAD_FOLDER'], resource.filename)
+    video = Video.query.get_or_404(video_id)
     
-    if not os.path.exists(file_path):
-        flash('文件不存在', 'danger')
-        return redirect(url_for('main.learning_center'))
+    # 检查权限：只能删除自己上传的视频
+    if video.teacher_id != current_user.id:
+        return jsonify({'success': False, 'error': '无权删除该视频'}), 403
     
-    # 构建下载文件名（包含正确的文件扩展名）
-    download_filename = resource.title + '.' + resource.file_type
+    try:
+        # 删除视频文件
+        import os
+        upload_path = os.path.join(current_app.config['UPLOAD_FOLDER'], video.filename)
+        if os.path.exists(upload_path):
+            os.remove(upload_path)
+        
+        # 删除数据库记录
+        db.session.delete(video)
+        db.session.commit()
+        
+        return jsonify({'success': True})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@main.route('/delete_resource/<int:resource_id>', methods=['POST'])
+@login_required
+def delete_resource(resource_id):
+    if current_user.role != 'teacher':
+        return jsonify({'success': False, 'error': '只有教师可以删除资源'}), 403
     
-    # 发送文件供下载
-    return send_file(
-        file_path,
-        as_attachment=True,
-        download_name=download_filename,
-        mimetype='application/octet-stream'
-    )
+    resource = Resource.query.get_or_404(resource_id)
+    
+    # 检查权限：只能删除自己上传的资源
+    if resource.teacher_id != current_user.id:
+        return jsonify({'success': False, 'error': '无权删除该资源'}), 403
+    
+    try:
+        # 删除资源文件
+        import os
+        upload_path = os.path.join(current_app.config['UPLOAD_FOLDER'], resource.filename)
+        if os.path.exists(upload_path):
+            os.remove(upload_path)
+        
+        # 删除数据库记录
+        db.session.delete(resource)
+        db.session.commit()
+        
+        return jsonify({'success': True})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 500
 
 @main.route('/about')
 def about():
@@ -671,12 +670,13 @@ def homework():
         ).order_by(HomeworkSubmission.submitted_at.desc()).all()
         return render_template('homework.html', title='作业提交', submissions=submissions, role='student')
     else:
-        # 老师查看待批改和已批改的作业
+        # 老师查看待批改的作业
         # 获取老师管理的所有班级的作业
         managed_classes = current_user.managed_classrooms
         class_ids = [c.id for c in managed_classes]
         submissions = HomeworkSubmission.query.filter(
-            HomeworkSubmission.classroom_id.in_(class_ids)
+            HomeworkSubmission.classroom_id.in_(class_ids),
+            HomeworkSubmission.status == 'pending'
         ).order_by(HomeworkSubmission.submitted_at.desc()).all()
         return render_template('homework.html', title='作业批改', submissions=submissions, role='teacher')
 
@@ -699,6 +699,37 @@ def homework_detail(submission_id):
             return redirect(url_for('main.homework'))
     
     return render_template('homework_detail.html', title='作业详情', submission=submission)
+
+@main.route('/delete_homework/<int:submission_id>', methods=['POST'])
+@login_required
+def delete_homework(submission_id):
+    if current_user.role != 'teacher':
+        flash('只有老师可以删除作业', 'danger')
+        return redirect(url_for('main.homework'))
+    
+    submission = HomeworkSubmission.query.get_or_404(submission_id)
+    
+    # 检查是否是该班级的老师
+    classroom = submission.classroom
+    if classroom.teacher_id != current_user.id:
+        flash('无权删除该作业', 'danger')
+        return redirect(url_for('main.homework'))
+    
+    # 删除作业图片文件（如果存在）
+    if submission.image_filename:
+        import os
+        from flask import current_app
+        upload_dir = os.path.join(current_app.config['UPLOAD_FOLDER'], 'homework')
+        image_path = os.path.join(upload_dir, submission.image_filename)
+        if os.path.exists(image_path):
+            os.remove(image_path)
+    
+    # 删除作业记录
+    db.session.delete(submission)
+    db.session.commit()
+    
+    flash('作业已删除', 'success')
+    return redirect(url_for('main.homework'))
 
 @main.route('/submit_homework', methods=['GET', 'POST'])
 @login_required
@@ -740,21 +771,14 @@ def submit_homework():
             import base64 as base64_module
             import time
             
-            print(f"[DEBUG] 尝试从content中提取base64图片")
-            print(f"[DEBUG] content类型: {type(content)}")
-            print(f"[DEBUG] content长度: {len(content) if content else 0}")
-            print(f"[DEBUG] content前200字符: {content[:200] if content else 'None'}")
-            
             # 匹配base64图片 - 使用更宽松的匹配
             # 匹配 <img src="data:image/...;base64,...">
             img_pattern = r'<img[^>]+src=["\']data:image/(png|jpeg|jpg|gif);base64,([A-Za-z0-9+/=]+)["\']'
             match = re_module.search(img_pattern, content)
             
             if match:
-                print(f"[DEBUG] 找到base64图片，类型: {match.group(1)}")
                 img_type = match.group(1)
                 base64_data = match.group(2)
-                print(f"[DEBUG] base64数据长度: {len(base64_data)}")
                 
                 try:
                     # 解码base64并保存图片
@@ -764,30 +788,15 @@ def submit_homework():
                     upload_dir = os.path.join(current_app.config['UPLOAD_FOLDER'], 'homework')
                     if not os.path.exists(upload_dir):
                         os.makedirs(upload_dir)
-                        print(f"[DEBUG] 创建目录: {upload_dir}")
                     
                     image_path = os.path.join(upload_dir, filename)
                     with open(image_path, 'wb') as f:
                         f.write(image_data)
                     
                     image_filename = filename
-                    print(f"[DEBUG] 图片保存成功: {filename}, 大小: {len(image_data)} bytes")
                     
                 except Exception as e:
-                    print(f"[ERROR] 提取base64图片失败: {e}")
-                    import traceback
-                    traceback.print_exc()
-            else:
-                print(f"[DEBUG] 在content中未找到base64图片")
-                # 尝试更宽松的匹配，只找data:开头
-                loose_match = re_module.search(r'data:image/[a-zA-Z0-9]+;base64,', content)
-                if loose_match:
-                    print(f"[DEBUG] 找到data:标识但未完全匹配，位置: {loose_match.start()}")
-                    print(f"[DEBUG] 该位置前后50字符: {content[max(0,loose_match.start()-25):loose_match.start()+50]}")
-                else:
-                    print(f"[DEBUG] 连data:标识都没找到")
-        
-        print(f"[DEBUG] 最终image_filename: {image_filename}")
+                    current_app.logger.error(f"提取base64图片失败: {e}")
         
         # 创建作业提交记录
         new_submission = HomeworkSubmission(
@@ -799,7 +808,6 @@ def submit_homework():
         )
         db.session.add(new_submission)
         db.session.commit()
-        print(f"[DEBUG] 作业提交成功，submission_id: {new_submission.id}")
         flash('作业提交成功', 'success')
         return redirect(url_for('main.homework'))
     
@@ -833,75 +841,40 @@ def grade_homework(submission_id):
     
     return render_template('grade_homework.html', title='批改作业', submission=submission)
 
-@main.route('/delete_homework/<int:submission_id>', methods=['POST'])
-@login_required
-def delete_homework(submission_id):
-    if current_user.role != 'teacher':
-        flash('只有老师可以删除作业', 'danger')
-        return redirect(url_for('main.homework'))
-    
-    submission = HomeworkSubmission.query.get_or_404(submission_id)
-    
-    # 检查是否是该班级的老师
-    classroom = submission.classroom
-    if classroom.teacher_id != current_user.id:
-        flash('无权删除该作业', 'danger')
-        return redirect(url_for('main.homework'))
-    
-    # 删除作业图片文件
-    if submission.image_filename:
-        import os
-        upload_dir = os.path.join(current_app.config['UPLOAD_FOLDER'], 'homework')
-        image_path = os.path.join(upload_dir, submission.image_filename)
-        if os.path.exists(image_path):
-            try:
-                os.remove(image_path)
-                print(f"[INFO] 已删除作业图片: {image_path}")
-            except Exception as e:
-                print(f"[ERROR] 删除图片失败: {e}")
-    
-    # 删除数据库记录
-    db.session.delete(submission)
-    db.session.commit()
-    flash('作业已删除', 'success')
-    return redirect(url_for('main.homework'))
-
 @main.route('/ai_grade/<int:submission_id>', methods=['POST'])
 @login_required
 def ai_grade(submission_id):
-    import sys
     debug_log = []  # 用于记录调试信息并返回前端
     
     def log(message):
-        """同时打印到控制台和记录到debug_log"""
+        """记录日志到debug_log"""
         try:
             print(message, flush=True)
-        except UnicodeEncodeError:
-            # 如果控制台无法打印特殊字符，只记录到debug_log
+        except:
             pass
         debug_log.append(message)
     
-    log("="*50)
-    log(f"AI批改接口被调用！submission_id={submission_id}")
-    log(f"当前用户: {current_user.username}, 角色: {current_user.role}")
-    log("="*50)
-    
-    submission = HomeworkSubmission.query.get_or_404(submission_id)
-    
-    if current_user.role == 'teacher':
-        # 老师批改：检查是否是该班级的老师
-        classroom = submission.classroom
-        if classroom.teacher_id != current_user.id:
-            return jsonify({'error': '无权批改该作业', 'debug_log': debug_log}), 403
-    elif current_user.role == 'student':
-        # 学生自批：检查是否是该作业的提交者
-        if submission.student_id != current_user.id:
-            return jsonify({'error': '无权批改该作业', 'debug_log': debug_log}), 403
-    else:
-        log("错误：用户不是老师或学生")
-        return jsonify({'error': '只有老师和学生可以使用AI批改', 'debug_log': debug_log}), 403
-    
     try:
+        log("="*50)
+        log(f"AI批改接口被调用！submission_id={submission_id}")
+        log(f"当前用户: {current_user.username}, 角色: {current_user.role}")
+        log("="*50)
+        
+        submission = HomeworkSubmission.query.get_or_404(submission_id)
+        
+        if current_user.role == 'teacher':
+            # 老师批改：检查是否是该班级的老师
+            classroom = submission.classroom
+            if classroom.teacher_id != current_user.id:
+                return jsonify({'error': '无权批改该作业', 'debug_log': debug_log}), 403
+        elif current_user.role == 'student':
+            # 学生自批：检查是否是该作业的提交者
+            if submission.student_id != current_user.id:
+                return jsonify({'error': '无权批改该作业', 'debug_log': debug_log}), 403
+        else:
+            log("错误：用户不是老师或学生")
+            return jsonify({'error': '只有老师和学生可以使用AI批改', 'debug_log': debug_log}), 403
+        
         log(f"步骤1: 开始AI批改，submission_id: {submission_id}")
         log(f"步骤2: 图片文件名: {submission.image_filename}")
         log(f"步骤3: 作业标题: {submission.title}")
@@ -950,11 +923,6 @@ def ai_grade(submission_id):
                 log(f"步骤10: 图片提取成功，Base64长度: {len(image_data_for_ai)}")
             else:
                 log("步骤9: content中未找到base64图片")
-                # 尝试宽松匹配
-                loose_match = re_module.search(r'data:image/([a-zA-Z0-9]+);base64,', submission.content)
-                if loose_match:
-                    log(f"找到data:标识但未完全匹配，类型: {loose_match.group(1)}")
-                    log(f"位置附近内容: {submission.content[max(0,loose_match.start()-20):loose_match.start()+30]}")
         
         # 准备调用千问模型的参数
         messages = [
@@ -1012,6 +980,9 @@ def ai_grade(submission_id):
         log(f"步骤15: API Key: {api_key[:10] if api_key else '未设置'}...")
         log(f"步骤16: Base URL: {base_url}")
         
+        if not api_key:
+            raise Exception('千问API Key未配置，请在config.py中设置QWEN_API_KEY')
+        
         client = OpenAI(
             api_key=api_key,
             base_url=base_url
@@ -1020,7 +991,8 @@ def ai_grade(submission_id):
         log("步骤17: 发送请求到千问API...")
         completion = client.chat.completions.create(
             model='qwen-vl-max',  # 使用视觉模型
-            messages=messages
+            messages=messages,
+            timeout=60  # 设置超时时间
         )
         
         log("步骤18: 收到API响应")
@@ -1043,9 +1015,16 @@ def ai_grade(submission_id):
         ai_response = re.sub(r'src=["\']data:image/[a-zA-Z0-9]+;base64,[^"\']*["\']', '', ai_response)
         # 2. 移除所有可能的图片标签
         ai_response = re.sub(r'<img[^>]*>', '', ai_response)
-        # 3. 移除多余的空行
+        # 3. 移除LaTeX数学公式标记 $$
+        ai_response = re.sub(r'\$\$', '', ai_response)
+        # 4. 移除LaTeX命令如 \cdot, \frac 等，保留内容
+        ai_response = re.sub(r'\\[a-zA-Z]+\{([^}]*)\}', r'\1', ai_response)
+        ai_response = re.sub(r'\\[a-zA-Z]+', '', ai_response)
+        # 5. 移除Markdown加粗标记 **
+        ai_response = re.sub(r'\*\*', '', ai_response)
+        # 6. 移除多余的空行
         ai_response = re.sub(r'\n{3,}', '\n\n', ai_response)
-        # 4. 移除首尾空白
+        # 7. 移除首尾空白
         ai_response = ai_response.strip()
         
         log("步骤21: 清理响应内容完成")
@@ -1057,43 +1036,27 @@ def ai_grade(submission_id):
         db.session.commit()
         
         log("步骤23: AI批改成功！")
-        # 安全打印最终响应
-        try:
-            log(f"最终响应内容: {ai_response}")
-        except:
-            log("最终响应内容: [包含特殊字符，已跳过打印]")
 
         return jsonify({'feedback': ai_response, 'debug_log': debug_log})
+        
     except FileNotFoundError as e:
         import traceback
         error_msg = str(e)
-        try:
-            log(f"错误: 文件未找到 - {error_msg}")
-            log(traceback.format_exc())
-        except:
-            debug_log.append(f"错误: 文件未找到 - {error_msg}")
+        log(f"错误: 文件未找到 - {error_msg}")
+        log(traceback.format_exc())
         return jsonify({'error': f'图片文件不存在，请重新提交作业', 'debug_log': debug_log}), 404
     except Exception as e:
         import traceback
-        import sys
         error_msg = str(e)
         error_type = type(e).__name__
         
-        try:
-            log(f"\n{'='*60}")
-            log(f"AI批改发生错误！")
-            log(f"错误类型: {error_type}")
-            log(f"错误信息: {error_msg}")
-            log(f"详细堆栈:")
-            log(traceback.format_exc())
-            log(f"{'='*60}\n")
-        except:
-            debug_log.append(f"\n{'='*60}")
-            debug_log.append(f"AI批改发生错误！")
-            debug_log.append(f"错误类型: {error_type}")
-            debug_log.append(f"错误信息: {error_msg}")
-            debug_log.append(f"{'='*60}\n")
-        sys.stdout.flush()
+        log(f"\n{'='*60}")
+        log(f"AI批改发生错误！")
+        log(f"错误类型: {error_type}")
+        log(f"错误信息: {error_msg}")
+        log(f"详细堆栈:")
+        log(traceback.format_exc())
+        log(f"{'='*60}\n")
         
         # 根据错误类型提供更友好的错误信息
         if 'API' in error_msg or 'api' in error_msg.lower():

@@ -2,9 +2,9 @@
 
 {% block dashboard_content %}
 <div class="row">
-    <div class="col-lg-8">
+    <div class="col-12">
         <div class="card shadow-sm mb-4 border-0 overflow-hidden">
-            <div class="ratio ratio-16x9 bg-dark">
+            <div class="ratio ratio-16x9 bg-dark" style="max-width: 800px; margin: 0 auto;">
                 <video controls controlsList="nodownload" preload="auto">
                     <source src="{{ url_for('static', filename='uploads/' + video.filename) }}" type="video/mp4">
                     您的浏览器不支持 HTML5 视频播放。
@@ -22,16 +22,6 @@
                     </a>
                     <a href="{{ url_for('main.learning_center') }}" class="btn btn-outline-secondary">返回列表</a>
                 </div>
-            </div>
-        </div>
-    </div>
-    <div class="col-lg-4">
-        <div class="card shadow-sm border-0">
-            <div class="card-header bg-white border-0 py-3">
-                <h5 class="mb-0">相关资源</h5>
-            </div>
-            <div class="card-body">
-                <p class="text-muted small">该视频关联的课件与习题暂未上传。</p>
             </div>
         </div>
     </div>

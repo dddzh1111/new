@@ -9,12 +9,55 @@
         <h5 class="mb-0">消息中心</h5>
     </div>
 
+    <!-- 发送消息表单 -->
+    {% if current_user.role == 'student' and teacher %}
+    <div class="mb-4 p-3 bg-light rounded-lg">
+        <h6 class="mb-3"><i class="bi bi-send me-2"></i>给老师发送消息</h6>
+        <form method="POST" action="{{ url_for('main.send_message', recipient_id=teacher.id) }}">
+            <div class="mb-3">
+                <textarea name="content" class="form-control" rows="3" placeholder="请输入消息内容..." required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-send me-1"></i>发送消息
+            </button>
+        </form>
+    </div>
+    {% elif current_user.role == 'teacher' and students %}
+    <div class="mb-4 p-3 bg-light rounded-lg">
+        <h6 class="mb-3"><i class="bi bi-send me-2"></i>给学生发送消息</h6>
+        <form method="POST" action="{{ url_for('main.send_message', recipient_id=0) }}">
+            <div class="mb-3">
+                <select name="recipient_id" class="form-select mb-3" required>
+                    <option value="">选择学生</option>
+                    {% for student in students %}
+                        <option value="{{ student.id }}">{{ student.real_name or student.username }} ({{ student.classrooms[0].name if student.classrooms else '无班级' }})</option>
+                    {% endfor %}
+                </select>
+                <textarea name="content" class="form-control" rows="3" placeholder="请输入消息内容..." required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-send me-1"></i>发送消息
+            </button>
+        </form>
+    </div>
+    {% endif %}
+
+    <hr class="my-4">
+
+    <!-- 消息列表 -->
+    <h6 class="mb-3"><i class="bi bi-inbox me-2"></i>消息记录</h6>
     <div class="list-group list-group-flush">
         {% if messages %}
             {% for msg in messages %}
-                <div class="list-group-item border-0 border-bottom py-3 px-0">
+                <div class="list-group-item border-0 border-bottom py-3 px-0 {% if msg.sender_id == current_user.id %}bg-light{% endif %}">
                     <div class="d-flex justify-content-between align-items-start mb-1">
-                        <h6 class="mb-0 text-primary">{{ msg.sender.real_name or msg.sender.username }} (老师)</h6>
+                        <div>
+                            {% if msg.sender_id == current_user.id %}
+                                <h6 class="mb-0 text-success"><i class="bi bi-arrow-up-right me-1"></i>我发送给: {{ msg.recipient.real_name or msg.recipient.username }}</h6>
+                            {% else %}
+                                <h6 class="mb-0 text-primary"><i class="bi bi-arrow-down-left me-1"></i>{{ msg.sender.real_name or msg.sender.username }} {% if msg.sender.role == 'teacher' %}(老师){% else %}(学生){% endif %}</h6>
+                            {% endif %}
+                        </div>
                         <span class="text-muted small">{{ msg.timestamp.strftime('%Y-%m-%d %H:%M') }}</span>
                     </div>
                     <p class="mb-0 text-dark">{{ msg.content }}</p>
@@ -23,7 +66,7 @@
         {% else %}
             <div class="text-center py-5">
                 <i class="bi bi-chat-left-text text-muted display-4 mb-3 d-block"></i>
-                <p class="text-muted">暂无消息通知</p>
+                <p class="text-muted">暂无消息记录</p>
             </div>
         {% endif %}
     </div>

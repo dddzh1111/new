@@ -85,9 +85,14 @@
             
             {% if role == 'student' and submission.ai_feedback %}
             <div class="mt-4 p-4 bg-success bg-opacity-10 rounded-lg border border-success">
-                <div class="flex items-center mb-3">
-                    <i class="bi bi-robot text-success fs-2 mr-2"></i>
-                    <h6 class="text-success font-medium">AI批改意见</h6>
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div class="d-flex align-items-center">
+                        <i class="bi bi-robot text-success fs-4 me-2"></i>
+                        <h6 class="text-success font-medium mb-0">AI批改意见</h6>
+                    </div>
+                    <button class="btn btn-outline-success btn-sm ai-grade-btn" data-submission-id="{{ submission.id }}">
+                        <i class="bi bi-arrow-clockwise me-1"></i>重新AI批改
+                    </button>
                 </div>
                 <div class="text-gray-700 leading-relaxed whitespace-pre-wrap max-h-96 overflow-y-auto pr-2 word-break-all">
                     {{ submission.ai_feedback|safe }}
@@ -95,6 +100,19 @@
                 <div class="mt-3 pt-3 border-t border-success">
                     <p class="text-sm text-gray-500">AI批改时间: {{ submission.ai_graded_at.strftime('%Y-%m-%d %H:%M') if submission.ai_graded_at else '未知' }}</p>
                 </div>
+            </div>
+            {% elif role == 'student' %}
+            <div class="mt-4 p-4 bg-light rounded-lg border border-gray-200">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div class="d-flex align-items-center">
+                        <i class="bi bi-robot text-muted fs-4 me-2"></i>
+                        <h6 class="text-muted mb-0">AI批改意见</h6>
+                    </div>
+                    <button class="btn btn-outline-primary btn-sm ai-grade-btn" data-submission-id="{{ submission.id }}">
+                        <i class="bi bi-robot me-1"></i>AI自动批改
+                    </button>
+                </div>
+                <p class="text-muted small mt-2 mb-0">点击"AI自动批改"获取即时反馈</p>
             </div>
             {% endif %}
         </div>
@@ -141,6 +159,68 @@
     </div>
     {% endif %}
 </div>
+{% endblock %}
+
+{% block dashboard_js %}
+{% if role == 'student' %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // AI批改按钮事件
+    document.querySelectorAll('.ai-grade-btn').forEach(function(btn) {
+        btn.addEventListener('click', function(e) {
+            e.stopPropagation(); // 阻止冒泡，防止触发卡片的点击事件
+            
+            var submissionId = this.getAttribute('data-submission-id');
+            var loadingDiv = document.createElement('div');
+            loadingDiv.className = 'text-center mt-3';
+            loadingDiv.innerHTML = '<div class="spinner-border text-primary" role="status"><span class="visually-hidden">加载中...</span></div><p class="mt-2 text-muted">AI正在分析作业内容，请稍候...</p>';
+            
+            // 在按钮下方显示加载状态
+            this.parentElement.parentElement.parentElement.appendChild(loadingDiv);
+            this.disabled = true;
+            
+            // 调用AI批改接口
+            fetch('/ai_grade/' + submissionId, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(response => {
+                // 检查响应是否为JSON
+                var contentType = response.headers.get('content-type');
+                if (!contentType || !contentType.includes('application/json')) {
+                    throw new Error('服务器返回了非JSON响应，请稍后重试');
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (data.error) {
+                    // 显示详细错误信息
+                    var errorMsg = data.error;
+                    if (data.debug_log && data.debug_log.length > 0) {
+                        console.error('AI批改调试日志:', data.debug_log);
+                    }
+                    alert('AI批改失败：' + errorMsg);
+                    loadingDiv.remove();
+                    btn.disabled = false;
+                    return;
+                }
+                
+                // 刷新页面以显示AI批改结果
+                location.reload();
+            })
+            .catch(error => {
+                console.error('AI批改错误:', error);
+                alert('AI批改失败：' + error.message);
+                loadingDiv.remove();
+                btn.disabled = false;
+            });
+        });
+    });
+});
+</script>
+{% endif %}
 {% endblock %}
 
 {% block dashboard_css %}

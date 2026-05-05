@@ -4,6 +4,9 @@ from flask_login import LoginManager
 from flask_migrate import Migrate
 from config import Config
 from .models import db, User
+import pymysql
+
+pymysql.install_as_MySQLdb()
 
 login_manager = LoginManager()
 login_manager.login_view = 'auth.login'

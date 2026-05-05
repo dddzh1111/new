@@ -81,13 +81,12 @@
             <a href="{{ url_for('main.my_classes') }}" class="nav-link {{ 'active' if request.endpoint == 'main.my_classes' }}"><i class="bi bi-collection"></i> 我的班级</a>
             <a href="{{ url_for('main.dashboard') }}" class="nav-link red-link {{ 'active' if request.endpoint == 'main.dashboard' }}"><i class="bi bi-calendar-check"></i> 今日学习</a>
             <a href="{{ url_for('main.homework') }}" class="nav-link {{ 'active' if request.endpoint == 'main.homework' }}"><i class="bi bi-journal-text"></i> {% if current_user.role == 'student' %}作业提交{% else %}作业批改{% endif %}</a>
-            {% if current_user.role != 'teacher' %}
-                <a href="{{ url_for('main.messages') }}" class="nav-link red-link {{ 'active' if request.endpoint == 'main.messages' }}"><i class="bi bi-chat"></i> 消息</a>
-            {% endif %}
+            <a href="{{ url_for('main.messages') }}" class="nav-link red-link {{ 'active' if request.endpoint == 'main.messages' }}"><i class="bi bi-chat"></i> 消息</a>
         </div>
     </div>
     <div class="main-content">
         {% block dashboard_content %}{% endblock %}
     </div>
 </div>
+{% block dashboard_js %}{% endblock %}
 {% endblock %}
