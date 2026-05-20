@@ -6,19 +6,24 @@ from sqlalchemy.orm import backref
 
 db = SQLAlchemy()
 
+# ==================== 关联表定义 ====================
+
 # Association table for User-Classroom (Student in Class)
 student_classroom = db.Table('student_classroom',
     db.Column('student_id', db.Integer, db.ForeignKey('user.id'), primary_key=True),
     db.Column('classroom_id', db.Integer, db.ForeignKey('classroom.id'), primary_key=True)
 )
 
+# ==================== 学校模型 ====================
 class School(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(100), nullable=False, unique=True)
     users = db.relationship('User', backref='school', lazy=True)
     videos = db.relationship('Video', backref='school', lazy=True)
+    resources = db.relationship('Resource', backref='school', lazy=True)
     classrooms = db.relationship('Classroom', backref='school', lazy=True)
 
+# ==================== 班级模型 ====================
 class Classroom(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(100), nullable=False)
@@ -28,11 +33,12 @@ class Classroom(db.Model):
     students = db.relationship('User', secondary=student_classroom, backref='classrooms', lazy='dynamic')
     tasks = db.relationship('Task', backref='classroom', lazy=True)
 
+# ==================== 用户模型 ====================
 class User(db.Model, UserMixin):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(50), unique=True, nullable=False)
     real_name = db.Column(db.String(50))
-    email = db.Column(db.String(120), unique=True, nullable=True) # Now optional
+    email = db.Column(db.String(120), unique=False, nullable=True) # Now optional, removed unique constraint
     password_hash = db.Column(db.String(128), nullable=False)
     role = db.Column(db.String(20), nullable=False)  # 'student' or 'teacher'
     school_id = db.Column(db.Integer, db.ForeignKey('school.id'), nullable=True)
@@ -54,6 +60,7 @@ class User(db.Model, UserMixin):
     def check_password(self, password):
         return check_password_hash(self.password_hash, password)
 
+# ==================== 视频资源模型 ====================
 class Video(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(100), nullable=False)
@@ -66,6 +73,7 @@ class Video(db.Model):
     school_id = db.Column(db.Integer, db.ForeignKey('school.id'), nullable=False)
     views = db.Column(db.Integer, default=0)
 
+# ==================== 图书资料模型 ====================
 class Resource(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(100), nullable=False)
@@ -78,6 +86,7 @@ class Resource(db.Model):
     school_id = db.Column(db.Integer, db.ForeignKey('school.id'), nullable=False)
     downloads = db.Column(db.Integer, default=0)
 
+# ==================== 任务模型（作业/视频/资料）====================
 class Task(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(100), nullable=False)
@@ -94,6 +103,7 @@ class Task(db.Model):
     video = db.relationship('Video', backref='tasks')
     resource = db.relationship('Resource', backref='tasks')
 
+# ==================== 消息模型 ====================
 class Message(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     sender_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
@@ -105,6 +115,7 @@ class Message(db.Model):
     sender = db.relationship('User', foreign_keys=[sender_id], backref='sent_messages')
     recipient = db.relationship('User', foreign_keys=[recipient_id], backref='received_messages')
 
+# ==================== 作业提交模型 ====================
 class HomeworkSubmission(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     student_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
@@ -125,6 +136,7 @@ class HomeworkSubmission(db.Model):
     teacher = db.relationship('User', foreign_keys=[teacher_id], backref='graded_homeworks')
     classroom = db.relationship('Classroom', backref='homework_submissions')
 
+# ==================== 课程表模型 ====================
 class Schedule(db.Model):
     """课程表模型 - 每个班级有自己的课程表"""
     id = db.Column(db.Integer, primary_key=True)

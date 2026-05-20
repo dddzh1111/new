@@ -23,7 +23,14 @@
                                 {% for task in today_videos %}
                                     <div class="d-flex justify-content-between align-items-center mb-2">
                                         <span class="small">{{ task.title }}</span>
-                                        <a href="{{ url_for('main.watch_video', video_id=task.video.id) }}" class="btn btn-sm btn-outline-primary">去观看</a>
+                                        <div>
+                                            <a href="{{ url_for('main.watch_video', video_id=task.video.id) }}" class="btn btn-sm btn-outline-primary">去观看</a>
+                                            {% if current_user.role == 'teacher' %}
+                                            <form method="POST" action="{{ url_for('main.delete_task', task_id=task.id) }}" style="display:inline;" onsubmit="return confirm('确定删除该任务吗？')">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">删除</button>
+                                            </form>
+                                            {% endif %}
+                                        </div>
                                     </div>
                                 {% endfor %}
                             {% else %}
@@ -48,7 +55,14 @@
                                 {% for task in today_resources %}
                                     <div class="d-flex justify-content-between align-items-center mb-2">
                                         <span class="small">{{ task.title }}</span>
-                                        <a href="{{ url_for('main.view_resource', resource_id=task.resource.id) }}" class="btn btn-sm btn-outline-success">去阅读</a>
+                                        <div>
+                                            <a href="{{ url_for('main.preview_resource', resource_id=task.resource.id) }}" class="btn btn-sm btn-outline-success">去阅读</a>
+                                            {% if current_user.role == 'teacher' %}
+                                            <form method="POST" action="{{ url_for('main.delete_task', task_id=task.id) }}" style="display:inline;" onsubmit="return confirm('确定删除该任务吗？')">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">删除</button>
+                                            </form>
+                                            {% endif %}
+                                        </div>
                                     </div>
                                 {% endfor %}
                             {% else %}
@@ -73,6 +87,11 @@
                                 {% for task in today_homework %}
                                     <div class="d-flex justify-content-between align-items-center mb-2">
                                         <span class="small">{{ task.title }}</span>
+                                        {% if current_user.role == 'teacher' %}
+                                        <form method="POST" action="{{ url_for('main.delete_task', task_id=task.id) }}" style="display:inline;" onsubmit="return confirm('确定删除该任务吗？')">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">删除</button>
+                                        </form>
+                                        {% endif %}
                                     </div>
                                 {% endfor %}
                             {% else %}
@@ -81,6 +100,98 @@
                         </div>
                     </div>
                 </div>
+            </div>
+        </div>
+
+        <!-- 课程表 -->
+        <div class="card shadow-sm border-0 p-4">
+            <h5 class="card-title text-muted mb-4"><i class="bi bi-calendar-week me-2"></i> 班级课程表</h5>
+            <div class="table-responsive" style="max-height: 600px; overflow-y: auto;">
+                <table class="table table-bordered text-center" style="font-size: 0.85rem;">
+                    <thead class="table-light">
+                        <tr>
+                            <th rowspan="2" class="align-middle" style="width: 60px;">时间<br>课程</th>
+                            <th>星期一</th>
+                            <th>星期二</th>
+                            <th>星期三</th>
+                            <th>星期四</th>
+                            <th>星期五</th>
+                        </tr>
+                        <tr class="small text-muted" style="font-size: 0.7rem;">
+                            <td>8:00-8:45</td>
+                            <td>8:55-9:40</td>
+                            <td>9:50-10:35</td>
+                            <td>10:45-11:30</td>
+                            <td>14:00-14:45</td>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- 上午 -->
+                        <tr>
+                            <td rowspan="4" class="align-middle fw-bold bg-light">上午</td>
+                            <td>{{ schedule.mon_1 if schedule and schedule.mon_1 else '-' }}</td>
+                            <td>{{ schedule.tue_1 if schedule and schedule.tue_1 else '-' }}</td>
+                            <td>{{ schedule.wed_1 if schedule and schedule.wed_1 else '-' }}</td>
+                            <td>{{ schedule.thu_1 if schedule and schedule.thu_1 else '-' }}</td>
+                            <td>{{ schedule.fri_1 if schedule and schedule.fri_1 else '-' }}</td>
+                        </tr>
+                        <tr>
+                            <td>{{ schedule.mon_2 if schedule and schedule.mon_2 else '-' }}</td>
+                            <td>{{ schedule.tue_2 if schedule and schedule.tue_2 else '-' }}</td>
+                            <td>{{ schedule.wed_2 if schedule and schedule.wed_2 else '-' }}</td>
+                            <td>{{ schedule.thu_2 if schedule and schedule.thu_2 else '-' }}</td>
+                            <td>{{ schedule.fri_2 if schedule and schedule.fri_2 else '-' }}</td>
+                        </tr>
+                        <tr>
+                            <td>{{ schedule.mon_3 if schedule and schedule.mon_3 else '-' }}</td>
+                            <td>{{ schedule.tue_3 if schedule and schedule.tue_3 else '-' }}</td>
+                            <td>{{ schedule.wed_3 if schedule and schedule.wed_3 else '-' }}</td>
+                            <td>{{ schedule.thu_3 if schedule and schedule.thu_3 else '-' }}</td>
+                            <td>{{ schedule.fri_3 if schedule and schedule.fri_3 else '-' }}</td>
+                        </tr>
+                        <tr>
+                            <td>{{ schedule.mon_4 if schedule and schedule.mon_4 else '-' }}</td>
+                            <td>{{ schedule.tue_4 if schedule and schedule.tue_4 else '-' }}</td>
+                            <td>{{ schedule.wed_4 if schedule and schedule.wed_4 else '-' }}</td>
+                            <td>{{ schedule.thu_4 if schedule and schedule.thu_4 else '-' }}</td>
+                            <td>{{ schedule.fri_4 if schedule and schedule.fri_4 else '-' }}</td>
+                        </tr>
+                        <!-- 中午 -->
+                        <tr class="table-warning">
+                            <td colspan="6" class="fw-bold" style="font-size: 0.8rem;">11:40-12:40 午饭</td>
+                        </tr>
+                        <tr class="table-warning">
+                            <td colspan="6" class="fw-bold" style="font-size: 0.8rem;">12:40-14:00 午睡</td>
+                        </tr>
+                        <!-- 下午 -->
+                        <tr>
+                            <td rowspan="3" class="align-middle fw-bold bg-light">下午</td>
+                            <td>{{ schedule.mon_5 if schedule and schedule.mon_5 else '-' }}</td>
+                            <td>{{ schedule.tue_5 if schedule and schedule.tue_5 else '-' }}</td>
+                            <td>{{ schedule.wed_5 if schedule and schedule.wed_5 else '-' }}</td>
+                            <td>{{ schedule.thu_5 if schedule and schedule.thu_5 else '-' }}</td>
+                            <td>{{ schedule.fri_5 if schedule and schedule.fri_5 else '-' }}</td>
+                        </tr>
+                        <tr>
+                            <td>{{ schedule.mon_6 if schedule and schedule.mon_6 else '-' }}</td>
+                            <td>{{ schedule.tue_6 if schedule and schedule.tue_6 else '-' }}</td>
+                            <td>{{ schedule.wed_6 if schedule and schedule.wed_6 else '-' }}</td>
+                            <td>{{ schedule.thu_6 if schedule and schedule.thu_6 else '-' }}</td>
+                            <td>{{ schedule.fri_6 if schedule and schedule.fri_6 else '-' }}</td>
+                        </tr>
+                        <tr>
+                            <td>{{ schedule.mon_7 if schedule and schedule.mon_7 else '-' }}</td>
+                            <td>{{ schedule.tue_7 if schedule and schedule.tue_7 else '-' }}</td>
+                            <td>{{ schedule.wed_7 if schedule and schedule.wed_7 else '-' }}</td>
+                            <td>{{ schedule.thu_7 if schedule and schedule.thu_7 else '-' }}</td>
+                            <td>{{ schedule.fri_7 if schedule and schedule.fri_7 else '-' }}</td>
+                        </tr>
+                        <!-- 放学 -->
+                        <tr class="table-success">
+                            <td colspan="6" class="fw-bold" style="font-size: 0.8rem;">15:50-16:35 放学</td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>
@@ -95,16 +206,15 @@
                 <h5 class="modal-title"><i class="bi bi-play-btn me-2 text-primary"></i>发布视频学习任务</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <form method="POST" action="{{ url_for('main.create_task', class_id=1) }}" class="publishTaskForm">
+            <form method="POST" action="#" class="publishTaskForm" data-base-url="{{ url_for('main.create_task', class_id=0) }}">
                 <input type="hidden" name="type" value="video">
                 <input type="hidden" name="class_id" class="hiddenClassId">
                 <div class="modal-body">
                     <div class="mb-3">
                         <label class="form-label">发布到班级</label>
                         <select class="form-select classSelect" required>
-                            <option value="" disabled selected>选择班级</option>
                             {% for cls in managed_classes %}
-                                <option value="{{ cls.id }}">{{ cls.name }}</option>
+                                <option value="{{ cls.id }}" {{ 'selected' if loop.first }}>{{ cls.name }}</option>
                             {% endfor %}
                         </select>
                     </div>
@@ -143,16 +253,15 @@
                 <h5 class="modal-title"><i class="bi bi-file-earmark-text me-2 text-success"></i>发布讲义阅读任务</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <form method="POST" action="{{ url_for('main.create_task', class_id=1) }}" class="publishTaskForm">
+            <form method="POST" action="#" class="publishTaskForm" data-base-url="{{ url_for('main.create_task', class_id=0) }}">
                 <input type="hidden" name="type" value="resource">
                 <input type="hidden" name="class_id" class="hiddenClassId">
                 <div class="modal-body">
                     <div class="mb-3">
                         <label class="form-label">发布到班级</label>
                         <select class="form-select classSelect" required>
-                            <option value="" disabled selected>选择班级</option>
                             {% for cls in managed_classes %}
-                                <option value="{{ cls.id }}">{{ cls.name }}</option>
+                                <option value="{{ cls.id }}" {{ 'selected' if loop.first }}>{{ cls.name }}</option>
                             {% endfor %}
                         </select>
                     </div>
@@ -191,16 +300,15 @@
                 <h5 class="modal-title"><i class="bi bi-pencil-square me-2 text-warning"></i>布置作业任务</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <form method="POST" action="{{ url_for('main.create_task', class_id=1) }}" class="publishTaskForm">
+            <form method="POST" action="#" class="publishTaskForm" data-base-url="{{ url_for('main.create_task', class_id=0) }}">
                 <input type="hidden" name="type" value="homework">
                 <input type="hidden" name="class_id" class="hiddenClassId">
                 <div class="modal-body">
                     <div class="mb-3">
                         <label class="form-label">发布到班级</label>
                         <select class="form-select classSelect" required>
-                            <option value="" disabled selected>选择班级</option>
                             {% for cls in managed_classes %}
-                                <option value="{{ cls.id }}">{{ cls.name }}</option>
+                                <option value="{{ cls.id }}" {{ 'selected' if loop.first }}>{{ cls.name }}</option>
                             {% endfor %}
                         </select>
                     </div>
@@ -225,18 +333,26 @@
 
 {% endblock %}
 
-{% block dashboard_js %}
+{% block extra_js %}
 {% if current_user.role == 'teacher' %}
 <script>
     document.addEventListener('DOMContentLoaded', function() {
-        // 为所有班级选择框绑定事件
-        document.querySelectorAll('.classSelect').forEach(function(select) {
-            select.addEventListener('change', function() {
-                var classId = this.value;
-                var form = this.closest('.publishTaskForm');
-                form.querySelector('.hiddenClassId').value = classId;
-                form.action = "{{ url_for('main.create_task', class_id=1) }}".replace('1', classId);
-            });
+        document.querySelectorAll('.publishTaskForm').forEach(function(form) {
+            var select = form.querySelector('.classSelect');
+            var hiddenClassId = form.querySelector('.hiddenClassId');
+            var baseUrl = form.getAttribute('data-base-url');
+
+            function updateAction() {
+                var classId = select ? select.value : '';
+                if (!classId) return;
+                form.action = baseUrl.substring(0, baseUrl.lastIndexOf('/') + 1) + classId;
+                if (hiddenClassId) hiddenClassId.value = classId;
+            }
+
+            if (select) {
+                select.addEventListener('change', updateAction);
+                updateAction();
+            }
         });
     });
 </script>

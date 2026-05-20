@@ -17,6 +17,29 @@
         {% endif %}
     </div>
 
+    <!-- 搜索和筛选 -->
+    <form method="GET" action="{{ url_for('main.learning_center') }}" class="row g-2 mb-4">
+        <div class="col-md-6">
+            <div class="input-group">
+                <input type="text" name="q" class="form-control" placeholder="搜索标题、年级、科目..." value="{{ query or '' }}">
+                <button class="btn btn-primary" type="submit"><i class="bi bi-search"></i> 搜索</button>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <select name="grade" class="form-select" onchange="this.form.submit()">
+                <option value="">全部年级</option>
+                <option value="七年级" {{ 'selected' if grade == '七年级' }}>七年级</option>
+                <option value="八年级" {{ 'selected' if grade == '八年级' }}>八年级</option>
+                <option value="九年级" {{ 'selected' if grade == '九年级' }}>九年级</option>
+            </select>
+        </div>
+        {% if query or grade %}
+        <div class="col-md-3 d-flex align-items-center">
+            <a href="{{ url_for('main.learning_center') }}" class="btn btn-outline-secondary btn-sm">清除筛选</a>
+        </div>
+        {% endif %}
+    </form>
+
     <!-- Nav tabs -->
     <ul class="nav nav-tabs mb-4" id="learningTabs" role="tablist">
         <li class="nav-item" role="presentation">
@@ -32,8 +55,8 @@
         <!-- Video Pane -->
         <div class="tab-pane fade show active" id="video-pane" role="tabpanel">
             <div class="row">
-                {% if videos %}
-                    {% for video in videos %}
+                {% if videos and videos.items %}
+                    {% for video in videos.items %}
                         <div class="col-md-4 mb-4">
                             <div class="card h-100 shadow-sm border-0">
                                 <div class="ratio ratio-16x9 bg-dark rounded-top">
@@ -49,11 +72,6 @@
                                 <div class="card-footer bg-white border-top-0 d-flex gap-2 pb-3">
                                     <a href="{{ url_for('main.watch_video', video_id=video.id) }}" class="btn btn-outline-primary btn-sm flex-fill">在线观看</a>
                                     <a href="{{ url_for('static', filename='uploads/' + video.filename) }}" download class="btn btn-outline-secondary btn-sm flex-fill">下载离线</a>
-                                    {% if current_user.role == 'teacher' %}
-                                    <button class="btn btn-outline-danger btn-sm delete-video-btn" data-video-id="{{ video.id }}">
-                                        <i class="bi bi-trash"></i> 删除
-                                    </button>
-                                    {% endif %}
                                 </div>
                             </div>
                         </div>
@@ -64,13 +82,18 @@
                     </div>
                 {% endif %}
             </div>
+            {% from "_pagination.html" import render_pagination %}
+            {% set pagination_kwargs = {} %}
+            {% if query %}{% set _ = pagination_kwargs.update({'q': query}) %}{% endif %}
+            {% if grade %}{% set _ = pagination_kwargs.update({'grade': grade}) %}{% endif %}
+            {{ render_pagination(videos, 'main.learning_center', kwargs=pagination_kwargs) }}
         </div>
 
         <!-- Resource Pane -->
         <div class="tab-pane fade" id="resource-pane" role="tabpanel">
             <div class="row">
-                {% if resources %}
-                    {% for resource in resources %}
+                {% if resources and resources.items %}
+                    {% for resource in resources.items %}
                         <div class="col-md-4 mb-4">
                             <div class="card h-100 shadow-sm border-0">
                                 <div class="card-body text-center py-4">
@@ -88,11 +111,6 @@
                                     <div class="d-flex gap-2">
                                         <a href="{{ url_for('main.view_resource', resource_id=resource.id) }}" class="btn btn-outline-primary btn-sm flex-fill">在线查阅</a>
                                         <a href="{{ url_for('main.download_resource', resource_id=resource.id) }}" class="btn btn-outline-secondary btn-sm flex-fill">立即下载</a>
-                                        {% if current_user.role == 'teacher' %}
-                                        <button class="btn btn-outline-danger btn-sm delete-resource-btn" data-resource-id="{{ resource.id }}">
-                                            <i class="bi bi-trash"></i> 删除
-                                        </button>
-                                        {% endif %}
                                     </div>
                                 </div>
                             </div>
@@ -104,89 +122,12 @@
                     </div>
                 {% endif %}
             </div>
+            {% from "_pagination.html" import render_pagination %}
+            {% set pagination_kwargs = {} %}
+            {% if query %}{% set _ = pagination_kwargs.update({'q': query}) %}{% endif %}
+            {% if grade %}{% set _ = pagination_kwargs.update({'grade': grade}) %}{% endif %}
+            {{ render_pagination(resources, 'main.learning_center', kwargs=pagination_kwargs) }}
         </div>
     </div>
 </div>
-{% endblock %}
-
-{% block dashboard_js %}
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    // 删除视频功能
-    document.querySelectorAll('.delete-video-btn').forEach(function(btn) {
-        btn.addEventListener('click', function() {
-            var videoId = this.getAttribute('data-video-id');
-            var card = this.closest('.col-md-4');
-            
-            if (confirm('确定要删除这个视频吗？此操作不可恢复。')) {
-                fetch('/delete_video/' + videoId, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    }
-                })
-                .then(response => response.json())
-                .then(data => {
-                    if (data.success) {
-                        // 移除视频卡片
-                        if (card) {
-                            card.remove();
-                        }
-                        alert('视频删除成功');
-                        // 如果没有视频了，显示暂无资源提示
-                        var remainingVideos = document.querySelectorAll('#video-pane .col-md-4');
-                        if (remainingVideos.length === 0) {
-                            location.reload();
-                        }
-                    } else {
-                        alert('删除失败：' + (data.error || '未知错误'));
-                    }
-                })
-                .catch(error => {
-                    console.error('删除错误:', error);
-                    alert('删除失败，请稍后重试');
-                });
-            }
-        });
-    });
-
-    // 删除图书资源功能
-    document.querySelectorAll('.delete-resource-btn').forEach(function(btn) {
-        btn.addEventListener('click', function() {
-            var resourceId = this.getAttribute('data-resource-id');
-            var card = this.closest('.col-md-4');
-            
-            if (confirm('确定要删除这个图书资源吗？此操作不可恢复。')) {
-                fetch('/delete_resource/' + resourceId, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    }
-                })
-                .then(response => response.json())
-                .then(data => {
-                    if (data.success) {
-                        // 移除资源卡片
-                        if (card) {
-                            card.remove();
-                        }
-                        alert('图书资源删除成功');
-                        // 如果没有资源了，显示暂无资源提示
-                        var remainingResources = document.querySelectorAll('#resource-pane .col-md-4');
-                        if (remainingResources.length === 0) {
-                            location.reload();
-                        }
-                    } else {
-                        alert('删除失败：' + (data.error || '未知错误'));
-                    }
-                })
-                .catch(error => {
-                    console.error('删除错误:', error);
-                    alert('删除失败，请稍后重试');
-                });
-            }
-        });
-    });
-});
-</script>
 {% endblock %}

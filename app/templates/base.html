@@ -40,17 +40,26 @@
                 <ul class="navbar-nav me-auto">
                     <li class="nav-item"><a class="nav-link {{ 'active' if request.endpoint == 'main.learning_center' }}" href="{{ url_for('main.learning_center') }}">学习中心</a></li>
                     <li class="nav-item"><a class="nav-link" href="{{ url_for('main.about') }}">关于我们</a></li>
-                    <li class="nav-item"><a class="nav-link" href="{{ url_for('main.help') }}">帮助中心</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{{ url_for('main.help_page') }}">帮助中心</a></li>
                 </ul>
                 <ul class="navbar-nav ms-auto">
                     {% if current_user.is_authenticated %}
                         <li class="nav-item"><a class="nav-link" href="{{ url_for('main.dashboard') }}">工作台</a></li>
                         <li class="nav-item dropdown">
                             <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown">
-                                {{ current_user.real_name or current_user.username }} ({{ '教师' if current_user.role == 'teacher' else '学生' }})
+                                {{ current_user.real_name or current_user.username }} ({{ '管理员' if current_user.role == 'admin' else '教师' if current_user.role == 'teacher' else '学生' }})
                             </a>
                             <ul class="dropdown-menu dropdown-menu-end">
+                                {% if current_user.role == 'admin' %}
+                                <li><a class="dropdown-item" href="{{ url_for('main.admin_dashboard') }}"><i class="bi bi-speedometer2 me-2"></i>管理后台</a></li>
+                                <li><a class="dropdown-item" href="{{ url_for('main.admin_users') }}"><i class="bi bi-people me-2"></i>用户管理</a></li>
+                                <li><a class="dropdown-item" href="{{ url_for('main.admin_resources') }}"><i class="bi bi-book me-2"></i>资源管理</a></li>
+                                <li><a class="dropdown-item" href="{{ url_for('main.admin_schools') }}"><i class="bi bi-building me-2"></i>学校管理</a></li>
+                                <li><hr class="dropdown-divider"></li>
+                                {% endif %}
+                                {% if current_user.role != 'admin' %}
                                 <li><a class="dropdown-item" href="{{ url_for('main.profile') }}">个人中心</a></li>
+                                {% endif %}
                                 <li><hr class="dropdown-divider"></li>
                                 <li><a class="dropdown-item" href="{{ url_for('auth.logout') }}">退出</a></li>
                             </ul>

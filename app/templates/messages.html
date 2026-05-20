@@ -1,74 +1,129 @@
 {% extends "dashboard_base.html" %}
 
 {% block dashboard_content %}
-<div class="card shadow-sm border-0 p-4">
-    <div class="d-flex align-items-center mb-4">
-        <div class="p-3 bg-primary bg-opacity-10 rounded-3 me-3">
-            <i class="bi bi-chat-dots text-primary fs-3"></i>
-        </div>
-        <h5 class="mb-0">消息中心</h5>
-    </div>
-
-    <!-- 发送消息表单 -->
-    {% if current_user.role == 'student' and teacher %}
-    <div class="mb-4 p-3 bg-light rounded-lg">
-        <h6 class="mb-3"><i class="bi bi-send me-2"></i>给老师发送消息</h6>
-        <form method="POST" action="{{ url_for('main.send_message', recipient_id=teacher.id) }}">
-            <div class="mb-3">
-                <textarea name="content" class="form-control" rows="3" placeholder="请输入消息内容..." required></textarea>
+<div class="card shadow-sm border-0" style="min-height: 500px;">
+    <div class="row g-0 h-100">
+        <!-- 联系人列表 -->
+        <div class="col-md-4 border-end">
+            <div class="p-3 border-bottom bg-light">
+                <h6 class="mb-0"><i class="bi bi-chat-dots me-2"></i>消息中心</h6>
             </div>
-            <button type="submit" class="btn btn-primary">
-                <i class="bi bi-send me-1"></i>发送消息
-            </button>
-        </form>
-    </div>
-    {% elif current_user.role == 'teacher' and students %}
-    <div class="mb-4 p-3 bg-light rounded-lg">
-        <h6 class="mb-3"><i class="bi bi-send me-2"></i>给学生发送消息</h6>
-        <form method="POST" action="{{ url_for('main.send_message', recipient_id=0) }}">
-            <div class="mb-3">
-                <select name="recipient_id" class="form-select mb-3" required>
-                    <option value="">选择学生</option>
-                    {% for student in students %}
-                        <option value="{{ student.id }}">{{ student.real_name or student.username }} ({{ student.classrooms[0].name if student.classrooms else '无班级' }})</option>
+            {% if current_user.role == 'teacher' %}
+            <!-- 搜索和筛选 -->
+            <form method="GET" action="{{ url_for('main.messages') }}" class="p-2 border-bottom bg-white">
+                <div class="input-group input-group-sm mb-2">
+                    <input type="text" name="q" class="form-control" placeholder="搜索学生姓名..." value="{{ query or '' }}">
+                    <button class="btn btn-outline-primary" type="submit"><i class="bi bi-search"></i></button>
+                </div>
+                <select name="class_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">全部班级</option>
+                    {% for c in managed_classrooms %}
+                    <option value="{{ c.id }}" {{ 'selected' if class_id == c.id }}>{{ c.name }}</option>
                     {% endfor %}
                 </select>
-                <textarea name="content" class="form-control" rows="3" placeholder="请输入消息内容..." required></textarea>
-            </div>
-            <button type="submit" class="btn btn-primary">
-                <i class="bi bi-send me-1"></i>发送消息
-            </button>
-        </form>
-    </div>
-    {% endif %}
-
-    <hr class="my-4">
-
-    <!-- 消息列表 -->
-    <h6 class="mb-3"><i class="bi bi-inbox me-2"></i>消息记录</h6>
-    <div class="list-group list-group-flush">
-        {% if messages %}
-            {% for msg in messages %}
-                <div class="list-group-item border-0 border-bottom py-3 px-0 {% if msg.sender_id == current_user.id %}bg-light{% endif %}">
-                    <div class="d-flex justify-content-between align-items-start mb-1">
-                        <div>
-                            {% if msg.sender_id == current_user.id %}
-                                <h6 class="mb-0 text-success"><i class="bi bi-arrow-up-right me-1"></i>我发送给: {{ msg.recipient.real_name or msg.recipient.username }}</h6>
-                            {% else %}
-                                <h6 class="mb-0 text-primary"><i class="bi bi-arrow-down-left me-1"></i>{{ msg.sender.real_name or msg.sender.username }} {% if msg.sender.role == 'teacher' %}(老师){% else %}(学生){% endif %}</h6>
-                            {% endif %}
+                {% if query or class_id %}
+                <a href="{{ url_for('main.messages') }}" class="btn btn-outline-secondary btn-sm mt-2 w-100">清除筛选</a>
+                {% endif %}
+            </form>
+            {% endif %}
+            <div class="list-group list-group-flush" style="max-height: 400px; overflow-y: auto;">
+                {% if contacts %}
+                    {% for contact in contacts %}
+                    <a href="{{ url_for('main.messages', contact_id=contact.id, q=query, class_id=class_id) }}"
+                       class="list-group-item list-group-item-action d-flex align-items-center {% if selected_contact and selected_contact.id == contact.id %}active{% endif %}">
+                        <div class="rounded-circle bg-{% if contact.role == 'teacher' %}primary{% else %}success{% endif %} text-white d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px; flex-shrink: 0;">
+                            <i class="bi bi-person"></i>
                         </div>
-                        <span class="text-muted small">{{ msg.timestamp.strftime('%Y-%m-%d %H:%M') }}</span>
+                        <div>
+                            <strong>{{ contact.real_name or contact.username }}</strong>
+                            <br>
+                            <small class="{% if selected_contact and selected_contact.id == contact.id %}text-white{% else %}text-muted{% endif %}">
+                                {% if contact.role == 'teacher' %}教师{% else %}学生{% endif %}
+                            </small>
+                        </div>
+                    </a>
+                    {% endfor %}
+                {% else %}
+                    <div class="text-center py-5 px-3">
+                        <i class="bi bi-people text-muted display-6 mb-3 d-block"></i>
+                        <p class="text-muted mb-0">
+                            {% if current_user.role == 'student' %}
+                            您还没有加入班级，没有可联系的对象
+                            {% else %}
+                            没有找到匹配的学生
+                            {% endif %}
+                        </p>
                     </div>
-                    <p class="mb-0 text-dark">{{ msg.content }}</p>
-                </div>
-            {% endfor %}
-        {% else %}
-            <div class="text-center py-5">
-                <i class="bi bi-chat-left-text text-muted display-4 mb-3 d-block"></i>
-                <p class="text-muted">暂无消息记录</p>
+                {% endif %}
             </div>
-        {% endif %}
+        </div>
+
+        <!-- 对话区域 -->
+        <div class="col-md-8 d-flex flex-column">
+            {% if selected_contact %}
+            <!-- 对话头部 -->
+            <div class="p-3 border-bottom bg-light">
+                <h6 class="mb-0">
+                    <i class="bi bi-person-circle me-2"></i>
+                    {{ selected_contact.real_name or selected_contact.username }}
+                    <small class="text-muted">
+                        ({% if selected_contact.role == 'teacher' %}教师{% else %}学生{% endif %})
+                    </small>
+                </h6>
+            </div>
+
+            <!-- 消息列表 -->
+            <div class="flex-grow-1 p-3" style="max-height: 350px; overflow-y: auto; background-color: #f8f9fa;" id="message-list">
+                {% if conversation %}
+                    {% for msg in conversation %}
+                    <div class="mb-3 d-flex {% if msg.sender_id == current_user.id %}justify-content-end{% endif %}">
+                        <div class="{% if msg.sender_id == current_user.id %}bg-primary text-white{% else %}bg-white{% endif %} rounded-3 p-3 shadow-sm" style="max-width: 75%; word-break: break-word;">
+                            <p class="mb-1 small">{{ msg.content }}</p>
+                            <small class="{% if msg.sender_id == current_user.id %}text-white-50{% else %}text-muted{% endif %} d-block text-end">
+                                {{ msg.timestamp.strftime('%m-%d %H:%M') }}
+                            </small>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                <div class="text-center py-5">
+                    <i class="bi bi-chat-left-text text-muted display-6 mb-3 d-block"></i>
+                    <p class="text-muted">暂无消息，发送第一条消息吧</p>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- 发送表单 -->
+            <div class="p-3 border-top bg-light">
+                <form method="POST" action="{{ url_for('main.send_message', recipient_id=selected_contact.id) }}" class="d-flex gap-2" id="message-form">
+                    <input type="text" name="content" class="form-control" placeholder="输入消息..." required maxlength="500">
+                    <button type="submit" class="btn btn-primary px-4">
+                        <i class="bi bi-send me-1"></i>发送
+                    </button>
+                </form>
+            </div>
+            {% else %}
+            <!-- 未选择联系人 -->
+            <div class="d-flex align-items-center justify-content-center flex-grow-1 bg-light">
+                <div class="text-center">
+                    <i class="bi bi-chat-dots text-muted display-3 mb-3 d-block"></i>
+                    <p class="text-muted">请从左侧选择一个联系人开始聊天</p>
+                </div>
+            </div>
+            {% endif %}
+        </div>
     </div>
 </div>
+{% endblock %}
+
+{% block dashboard_js %}
+<script>
+    // 自动滚动到消息列表底部
+    var messageList = document.getElementById('message-list');
+    if (messageList) {
+        messageList.scrollTop = messageList.scrollHeight;
+    }
+
+    // 发送消息后不跳转，在原地刷新（用表单submit的传统方式，由后端重定向回消息页）
+</script>
 {% endblock %}
