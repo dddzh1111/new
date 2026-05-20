@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.1/font/bootstrap-icons.css">
+{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1">资源管理</h2>
+            <p class="text-muted mb-0">管理系统中的所有视频和图书资源</p>
+        </div>
+        <div class="btn-group">
+            <a href="{{ url_for('main.admin_dashboard') }}" class="btn btn-outline-secondary">
+                <i class="bi bi-speedometer2"></i> 管理后台
+            </a>
+            <a href="{{ url_for('main.admin_users') }}" class="btn btn-outline-primary">
+                <i class="bi bi-people"></i> 用户管理
+            </a>
+            <a href="{{ url_for('main.admin_schools') }}" class="btn btn-outline-success">
+                <i class="bi bi-building"></i> 学校管理
+            </a>
+        </div>
+    </div>
+
+    <!-- Nav tabs -->
+    <ul class="nav nav-tabs mb-4" id="resourceTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="video-tab" data-bs-toggle="tab" data-bs-target="#video-pane" type="button" role="tab">教学视频</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="resource-tab" data-bs-toggle="tab" data-bs-target="#resource-pane" type="button" role="tab">图书资源</button>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="resourceTabsContent">
+        <!-- Video Pane -->
+        <div class="tab-pane fade show active" id="video-pane" role="tabpanel">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white py-3">
+                    <h5 class="mb-0"><i class="bi bi-play-circle me-2"></i>全部视频 ({{ videos.total }})</h5>
+                </div>
+                <div class="card-body p-0">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>ID</th>
+                                <th>标题</th>
+                                <th>年级</th>
+                                <th>科目</th>
+                                <th>上传者</th>
+                                <th>学校</th>
+                                <th>播放</th>
+                                <th>上传时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% if videos and videos.items %}
+                                {% for video in videos.items %}
+                                <tr>
+                                    <td>{{ video.id }}</td>
+                                    <td>{{ video.title }}</td>
+                                    <td>{{ video.grade }}</td>
+                                    <td>{{ video.subject }}</td>
+                                    <td>{{ video.teacher.real_name or video.teacher.username }}</td>
+                                    <td>{{ video.school.name }}</td>
+                                    <td>{{ video.views }}</td>
+                                    <td>{{ video.upload_date.strftime('%Y-%m-%d') }}</td>
+                                    <td>
+                                        <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#editVideoModal{{ video.id }}">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <form action="{{ url_for('main.admin_delete_video', video_id=video.id) }}" method="POST" style="display:inline;" onsubmit="return confirm('确定删除视频 {{ video.title }}？');">
+                                            <button type="submit" class="btn btn-danger btn-sm"><i class="bi bi-trash"></i></button>
+                                        </form>
+                                    </td>
+                                </tr>
+                                <!-- 编辑视频模态框 -->
+                                <div class="modal fade" id="editVideoModal{{ video.id }}" tabindex="-1">
+                                    <div class="modal-dialog">
+                                        <div class="modal-content">
+                                            <div class="modal-header">
+                                                <h5 class="modal-title">编辑视频 - {{ video.title }}</h5>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                            </div>
+                                            <form method="POST" action="{{ url_for('main.admin_edit_video', video_id=video.id) }}">
+                                                <div class="modal-body">
+                                                    <div class="mb-3">
+                                                        <label class="form-label">标题</label>
+                                                        <input type="text" name="title" class="form-control" value="{{ video.title }}" required>
+                                                    </div>
+                                                    <div class="mb-3">
+                                                        <label class="form-label">年级</label>
+                                                        <select name="grade" class="form-select">
+                                                            <option value="七年级" {{ 'selected' if video.grade == '七年级' }}>七年级</option>
+                                                            <option value="八年级" {{ 'selected' if video.grade == '八年级' }}>八年级</option>
+                                                            <option value="九年级" {{ 'selected' if video.grade == '九年级' }}>九年级</option>
+                                                        </select>
+                                                    </div>
+                                                    <div class="mb-3">
+                                                        <label class="form-label">科目</label>
+                                                        <select name="subject" class="form-select">
+                                                            <option value="语文" {{ 'selected' if video.subject == '语文' }}>语文</option>
+                                                            <option value="数学" {{ 'selected' if video.subject == '数学' }}>数学</option>
+                                                            <option value="英语" {{ 'selected' if video.subject == '英语' }}>英语</option>
+                                                            <option value="物理" {{ 'selected' if video.subject == '物理' }}>物理</option>
+                                                        </select>
+                                                    </div>
+                                                </div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                                                    <button type="submit" class="btn btn-primary">保存修改</button>
+                                                </div>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            {% else %}
+                                <tr>
+                                    <td colspan="9" class="text-center py-4 text-muted">暂无视频资源</td>
+                                </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                    {% from "_pagination.html" import render_pagination %}
+                    {{ render_pagination(videos, 'main.admin_resources', kwargs={'resource_page': request.args.get('resource_page', 1)}) }}
+                </div>
+            </div>
+        </div>
+
+        <!-- Resource Pane -->
+        <div class="tab-pane fade" id="resource-pane" role="tabpanel">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white py-3">
+                    <h5 class="mb-0"><i class="bi bi-book me-2"></i>全部图书资源 ({{ resources.total }})</h5>
+                </div>
+                <div class="card-body p-0">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>ID</th>
+                                <th>标题</th>
+                                <th>类型</th>
+                                <th>年级</th>
+                                <th>科目</th>
+                                <th>上传者</th>
+                                <th>学校</th>
+                                <th>下载</th>
+                                <th>上传时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% if resources and resources.items %}
+                                {% for resource in resources.items %}
+                                <tr>
+                                    <td>{{ resource.id }}</td>
+                                    <td>{{ resource.title }}</td>
+                                    <td>{{ resource.file_type }}</td>
+                                    <td>{{ resource.grade }}</td>
+                                    <td>{{ resource.subject }}</td>
+                                    <td>{{ resource.teacher.real_name or resource.teacher.username }}</td>
+                                    <td>{{ resource.school.name }}</td>
+                                    <td>{{ resource.downloads }}</td>
+                                    <td>{{ resource.upload_date.strftime('%Y-%m-%d') }}</td>
+                                    <td>
+                                        <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#editResourceModal{{ resource.id }}">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <form action="{{ url_for('main.admin_delete_resource', resource_id=resource.id) }}" method="POST" style="display:inline;" onsubmit="return confirm('确定删除资源 {{ resource.title }}？');">
+                                            <button type="submit" class="btn btn-danger btn-sm"><i class="bi bi-trash"></i></button>
+                                        </form>
+                                    </td>
+                                </tr>
+                                <!-- 编辑资源模态框 -->
+                                <div class="modal fade" id="editResourceModal{{ resource.id }}" tabindex="-1">
+                                    <div class="modal-dialog">
+                                        <div class="modal-content">
+                                            <div class="modal-header">
+                                                <h5 class="modal-title">编辑资源 - {{ resource.title }}</h5>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                            </div>
+                                            <form method="POST" action="{{ url_for('main.admin_edit_resource', resource_id=resource.id) }}">
+                                                <div class="modal-body">
+                                                    <div class="mb-3">
+                                                        <label class="form-label">标题</label>
+                                                        <input type="text" name="title" class="form-control" value="{{ resource.title }}" required>
+                                                    </div>
+                                                    <div class="mb-3">
+                                                        <label class="form-label">年级</label>
+                                                        <select name="grade" class="form-select">
+                                                            <option value="七年级" {{ 'selected' if resource.grade == '七年级' }}>七年级</option>
+                                                            <option value="八年级" {{ 'selected' if resource.grade == '八年级' }}>八年级</option>
+                                                            <option value="九年级" {{ 'selected' if resource.grade == '九年级' }}>九年级</option>
+                                                        </select>
+                                                    </div>
+                                                    <div class="mb-3">
+                                                        <label class="form-label">科目</label>
+                                                        <select name="subject" class="form-select">
+                                                            <option value="语文" {{ 'selected' if resource.subject == '语文' }}>语文</option>
+                                                            <option value="数学" {{ 'selected' if resource.subject == '数学' }}>数学</option>
+                                                            <option value="英语" {{ 'selected' if resource.subject == '英语' }}>英语</option>
+                                                            <option value="物理" {{ 'selected' if resource.subject == '物理' }}>物理</option>
+                                                        </select>
+                                                    </div>
+                                                </div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                                                    <button type="submit" class="btn btn-primary">保存修改</button>
+                                                </div>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            {% else %}
+                                <tr>
+                                    <td colspan="10" class="text-center py-4 text-muted">暂无图书资源</td>
+                                </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                    {% from "_pagination.html" import render_pagination %}
+                    {{ render_pagination(resources, 'main.admin_resources', kwargs={'video_page': request.args.get('video_page', 1)}) }}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.1/font/bootstrap-icons.css">
+{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1">学校管理</h2>
+            <p class="text-muted mb-0">管理系统中的所有学校</p>
+        </div>
+        <div class="btn-group">
+            <a href="{{ url_for('main.admin_dashboard') }}" class="btn btn-outline-secondary">
+                <i class="bi bi-speedometer2"></i> 管理后台
+            </a>
+            <a href="{{ url_for('main.admin_users') }}" class="btn btn-outline-primary">
+                <i class="bi bi-people"></i> 用户管理
+            </a>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+            <h5 class="mb-0"><i class="bi bi-building me-2"></i>学校列表</h5>
+            <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addSchoolModal">
+                <i class="bi bi-plus-circle me-1"></i>添加学校
+            </button>
+        </div>
+        <div class="card-body">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>学校名称</th>
+                        <th>教师数</th>
+                        <th>学生数</th>
+                        <th>班级数</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for school in schools %}
+                    <tr>
+                        <td>{{ school.id }}</td>
+                        <td>{{ school.name }}</td>
+                        <td>{{ school.users|selectattr('role', 'equalto', 'teacher')|list|length }}</td>
+                        <td>{{ school.users|selectattr('role', 'equalto', 'student')|list|length }}</td>
+                        <td>{{ school.classrooms|length }}</td>
+                        <td>
+                            {% if school.users or school.classrooms %}
+                            <span class="text-muted small" title="学校下有用户或班级，无法删除">不可删除</span>
+                            {% else %}
+                            <form action="{{ url_for('main.admin_delete_school', school_id=school.id) }}" method="POST" style="display:inline;" onsubmit="return confirm('确定删除学校 {{ school.name }}？');">
+                                <button type="submit" class="btn btn-danger btn-sm">删除</button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center py-4 text-muted">暂无学校</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- 添加学校模态框 -->
+<div class="modal fade" id="addSchoolModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">添加学校</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('main.admin_add_school') }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">学校名称</label>
+                        <input type="text" name="name" class="form-control" placeholder="请输入学校名称" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">添加</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

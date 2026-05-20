@@ -1,0 +1,28 @@
+{% macro render_pagination(page_obj, endpoint, kwargs={}) %}
+{% if page_obj and page_obj.pages > 1 %}
+<nav aria-label="分页导航" class="mt-3">
+    <ul class="pagination pagination-sm justify-content-center mb-0">
+        <li class="page-item {% if not page_obj.has_prev %}disabled{% endif %}">
+            <a class="page-link" href="{{ url_for(endpoint, page=page_obj.prev_num, **kwargs) if page_obj.has_prev else '#' }}" {% if not page_obj.has_prev %}tabindex="-1"{% endif %}>
+                <i class="bi bi-chevron-left"></i>
+            </a>
+        </li>
+        {% for page_num in page_obj.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+            {% if page_num %}
+            <li class="page-item {% if page_num == page_obj.page %}active{% endif %}">
+                <a class="page-link" href="{{ url_for(endpoint, page=page_num, **kwargs) }}">{{ page_num }}</a>
+            </li>
+            {% else %}
+            <li class="page-item disabled"><span class="page-link">...</span></li>
+            {% endif %}
+        {% endfor %}
+        <li class="page-item {% if not page_obj.has_next %}disabled{% endif %}">
+            <a class="page-link" href="{{ url_for(endpoint, page=page_obj.next_num, **kwargs) if page_obj.has_next else '#' }}">
+                <i class="bi bi-chevron-right"></i>
+            </a>
+        </li>
+    </ul>
+    <p class="text-muted text-center small mt-1 mb-0">共 {{ page_obj.total }} 条，第 {{ page_obj.page }}/{{ page_obj.pages }} 页</p>
+</nav>
+{% endif %}
+{% endmacro %}

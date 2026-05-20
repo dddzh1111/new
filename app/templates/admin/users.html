@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.1/font/bootstrap-icons.css">
+{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1">用户管理</h2>
+            <p class="text-muted mb-0">管理系统中的所有用户</p>
+        </div>
+        <div class="btn-group">
+            <a href="{{ url_for('main.admin_dashboard') }}" class="btn btn-outline-secondary">
+                <i class="bi bi-speedometer2"></i> 管理后台
+            </a>
+            <a href="{{ url_for('main.admin_schools') }}" class="btn btn-outline-success">
+                <i class="bi bi-building"></i> 学校管理
+            </a>
+            <a href="{{ url_for('main.admin_resources') }}" class="btn btn-outline-primary">
+                <i class="bi bi-book"></i> 资源管理
+            </a>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-white py-3">
+            <h5 class="mb-0"><i class="bi bi-people me-2"></i>全部用户 ({{ users.total }})</h5>
+        </div>
+        <div class="card-body p-0">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>ID</th>
+                        <th>用户名</th>
+                        <th>姓名</th>
+                        <th>角色</th>
+                        <th>学校</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for user in users.items %}
+                    <tr>
+                        <td>{{ user.id }}</td>
+                        <td>{{ user.username }}</td>
+                        <td>{{ user.real_name or '-' }}</td>
+                        <td>
+                            {% if user.role == 'admin' %}
+                            <span class="badge bg-danger">管理员</span>
+                            {% elif user.role == 'teacher' %}
+                            <span class="badge bg-primary">教师</span>
+                            {% else %}
+                            <span class="badge bg-info">学生</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ user.school.name if user.school else '-' }}</td>
+                        <td>
+                            {% if user.id != current_user.id %}
+                            <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#editUserModal{{ user.id }}">
+                                <i class="bi bi-pencil"></i> 编辑
+                            </button>
+                            <button type="button" class="btn btn-outline-warning btn-sm" data-bs-toggle="modal" data-bs-target="#resetPwdModal{{ user.id }}">
+                                <i class="bi bi-key"></i> 重置密码
+                            </button>
+                            <form action="{{ url_for('main.admin_delete_user', user_id=user.id) }}" method="POST" style="display:inline;" onsubmit="return confirm('确定删除用户 {{ user.username }}？此操作将同时删除其相关数据。');">
+                                <button type="submit" class="btn btn-danger btn-sm">删除</button>
+                            </form>
+                            {% else %}
+                            <span class="badge bg-secondary">当前用户</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    <!-- 编辑用户模态框 -->
+                    <div class="modal fade" id="editUserModal{{ user.id }}" tabindex="-1">
+                        <div class="modal-dialog">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title">编辑用户 - {{ user.username }}</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                </div>
+                                <form method="POST" action="{{ url_for('main.admin_edit_user', user_id=user.id) }}">
+                                    <div class="modal-body">
+                                        <div class="mb-3">
+                                            <label class="form-label">真实姓名</label>
+                                            <input type="text" name="real_name" class="form-control" value="{{ user.real_name or '' }}">
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label">角色</label>
+                                            <select name="role" class="form-select">
+                                                <option value="student" {{ 'selected' if user.role == 'student' }}>学生</option>
+                                                <option value="teacher" {{ 'selected' if user.role == 'teacher' }}>教师</option>
+                                                <option value="admin" {{ 'selected' if user.role == 'admin' }}>管理员</option>
+                                            </select>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label">所属学校</label>
+                                            <select name="school_id" class="form-select">
+                                                <option value="">无</option>
+                                                {% for school in schools %}
+                                                <option value="{{ school.id }}" {{ 'selected' if user.school_id == school.id }}>{{ school.name }}</option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label">性别</label>
+                                            <select name="gender" class="form-select">
+                                                <option value="">未设置</option>
+                                                <option value="男" {{ 'selected' if user.gender == '男' }}>男</option>
+                                                <option value="女" {{ 'selected' if user.gender == '女' }}>女</option>
+                                            </select>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label">手机号</label>
+                                            <input type="text" name="phone" class="form-control" value="{{ user.phone or '' }}">
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label">学号</label>
+                                            <input type="text" name="student_id_num" class="form-control" value="{{ user.student_id_num or '' }}">
+                                        </div>
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                                        <button type="submit" class="btn btn-primary">保存修改</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- 重置密码模态框 -->
+                    <div class="modal fade" id="resetPwdModal{{ user.id }}" tabindex="-1">
+                        <div class="modal-dialog">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title">重置密码 - {{ user.username }}</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                </div>
+                                <form method="POST" action="{{ url_for('main.admin_reset_password', user_id=user.id) }}">
+                                    <div class="modal-body">
+                                        <div class="mb-3">
+                                            <label class="form-label">新密码</label>
+                                            <input type="password" name="new_password" class="form-control" placeholder="输入新密码（至少6位）" required minlength="6">
+                                        </div>
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                                        <button type="submit" class="btn btn-warning">确认重置</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center py-4 text-muted">暂无用户</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% from "_pagination.html" import render_pagination %}
+            {{ render_pagination(users, 'main.admin_users') }}
+        </div>
+    </div>
+</div>
+{% endblock %}
